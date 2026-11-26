@@ -85,6 +85,17 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
         sigc::mem_fun(*this, &CtProjectPanel::_on_row_expanded_sig)));
     _sigcConnections.push_back(_treeView.signal_row_collapsed().connect(
         sigc::mem_fun(*this, &CtProjectPanel::_on_row_collapsed_sig)));
+    // mirror link: notify listeners whenever a folder row gets selected
+    _sigcConnections.push_back(_treeView.get_selection()->signal_changed().connect(
+        [this]() {
+            Gtk::TreeModel::Row selRow = *_treeView.get_selection()->get_selected();
+            if (selRow and (bool)selRow[_columns.colIsDir] and not (bool)selRow[_columns.colDummy]) {
+                const std::string rowFsPath = Glib::ustring{selRow[_columns.colPath]}.raw();
+                if (not rowFsPath.empty()) {
+                    signal_folder_selected.emit(rowFsPath);
+                }
+            }
+        }));
     _sigcConnections.push_back(_treeView.signal_row_activated().connect(
         sigc::mem_fun(*this, &CtProjectPanel::_on_row_activated)));
     _sigcConnections.push_back(_treeView.signal_button_press_event().connect(
@@ -933,6 +944,7 @@ bool CtProjectPanel::_create_folder_in(const std::string& dirPath)
     }
     if (g_mkdir_with_parents(newDirPath.c_str(), 0755) == 0) {
         _refresh_parent_of(dirPath);
+        signal_folder_created.emit(newDirPath);
         return true;
     }
     return false;
@@ -1643,4 +1655,57 @@ void CtProjectPanel::_schedule_expand_save()
         _persist();
         return false;
     }, 800);
+}
+
+// mirror link: reveal and select the folder at the given filesystem path;
+// lazily expands each level on the way down, silently stops if the path does not exist
+void CtProjectPanel::reveal_path(const std::string& dirPath)
+{
+    if (_is_empty_workspace()) {
+        return;
+    }
+    Gtk::TreeModel::Row curRow;
+    std::string curPath;
+    for (auto& row : _rTreeStore->children()) {
+        const std::string rowPath = Glib::ustring{row[_columns.colPath]}.raw();
+        if (rowPath == dirPath or
+            (dirPath.size() > rowPath.size()
+             and dirPath.compare(0, rowPath.size(), rowPath) == 0
+             and dirPath[rowPath.size()] == G_DIR_SEPARATOR)) {
+            curRow = row;
+            curPath = rowPath;
+            break;
+        }
+    }
+    if (not curRow) {
+        return; // not under any mount root
+    }
+    while (curPath != dirPath) {
+        std::string nextPath;
+        Gtk::TreeModel::Row nextRow;
+        for (auto& childRow : curRow.children()) {
+            if ((bool)childRow[_columns.colDummy]) {
+                continue;
+            }
+            const std::string childPath = Glib::ustring{childRow[_columns.colPath]}.raw();
+            if (dirPath == childPath or
+                (dirPath.size() > childPath.size()
+                 and dirPath.compare(0, childPath.size(), childPath) == 0
+                 and dirPath[childPath.size()] == G_DIR_SEPARATOR)) {
+                nextRow = childRow;
+                nextPath = childPath;
+                break;
+            }
+        }
+        if (not nextRow) {
+            return; // not populated or does not exist
+        }
+        if (nextPath != dirPath) {
+            _treeView.expand_row(_rTreeStore->get_path(nextRow), false);
+        }
+        curRow = nextRow;
+        curPath = nextPath;
+    }
+    _treeView.set_cursor(_rTreeStore->get_path(curRow));
+    _treeView.scroll_to_row(_rTreeStore->get_path(curRow));
 }

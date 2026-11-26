@@ -90,6 +90,8 @@ void CtMainWin::_on_treeview_cursor_changed()
 
     _ctStateMachine.node_selected_changed(nodeIdDataHolder);
 
+    _mirror_reveal_folder(); // notebook-tree <-> workspace mirror link
+
     _prevTreeIter = treeIter;
 }
 

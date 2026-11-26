@@ -65,6 +65,11 @@ public:
     void          remove_note_shortcut(gint64 nodeId);
 
     const std::vector<std::string>& get_mounts() const { return _mountFolders; }
+    // notebook-tree <-> workspace mirror link support
+    sigc::signal<void(std::string)> signal_folder_selected; // a workspace folder got selected
+    sigc::signal<void(std::string)> signal_folder_created;  // a workspace folder was created
+    // locate and select the folder at the given filesystem path (lazily expands on the way)
+    void          reveal_path(const std::string& dirPath);
     const std::vector<gint64>&      get_note_shortcuts() const { return _noteShortcutIds; }
 
     // rescan everything from disk

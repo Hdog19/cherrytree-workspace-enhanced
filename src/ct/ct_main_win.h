@@ -477,9 +477,19 @@ public:
     void connect_app_quit_window(const std::function<void(CtMainWin*)>& cb);
 
 public:
+    // notebook-tree <-> workspace-folder mirror link (matched by node/folder names)
+    void mirror_create_folder_from_node(const Gtk::TreeModel::iterator& nodeIter); // node created -> mkdir mirrored folder
     Glib::Dispatcher dispatcherErrorMsg;
     ThreadSafeDEQueue<std::string, 2> errorsDEQueue;
 
 private:
+    void _mirror_reveal_folder(); // notebook-tree selection changed -> reveal matching folder
+    void _mirror_on_folder_selected(const std::string& fsPath); // folder clicked -> jump to notebook node
+    void _mirror_on_folder_created(const std::string& fsPath); // folder created -> create mirrored notebook node
+    std::vector<Glib::ustring> _mirror_name_chain_of(Gtk::TreeModel::iterator nodeIter);
+    Gtk::TreeModel::iterator _mirror_find_node_by_chain(const std::vector<Glib::ustring>& chain);
+    std::vector<Glib::ustring> _mirror_chain_from_path(const std::string& fsPath);
+    std::string _mirror_mount_root() const;
+    bool _mirrorBusy{false};
     void _on_dispatcher_error_msg();
 };

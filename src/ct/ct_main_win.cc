@@ -157,6 +157,11 @@ CtMainWin::CtMainWin(bool                            no_gui,
     _scrolledwindowTree.get_style_context()->add_class("ct-tree-scroll-panel");
     _scrolledwindowText.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
     _uCtProjectPanel.reset(new CtProjectPanel{this});
+    // mirror link: workspace folder selected/created -> react in the notebook tree
+    _uCtProjectPanel->signal_folder_selected.connect(
+        sigc::mem_fun(*this, &CtMainWin::_mirror_on_folder_selected));
+    _uCtProjectPanel->signal_folder_created.connect(
+        sigc::mem_fun(*this, &CtMainWin::_mirror_on_folder_created));
 #if GTKMM_MAJOR_VERSION >= 4
     // GTK4 has no size-allocate signal: init the upper/lower split on first map + idle
     _uCtProjectPanel->signal_map().connect([this]() {
@@ -1658,4 +1663,154 @@ void CtMainWin::tree_node_paste_from_other_window(CtMainWin* pWinToCopyFrom, gin
         return;
     }
     _uCtActions->node_subnodes_paste2(other_ct_tree_iter, pWinToCopyFrom);
+}
+
+// ---------- notebook-tree <-> workspace mirror link (matched by names)
+
+std::string CtMainWin::_mirror_mount_root() const
+{
+    const std::vector<std::string>& mounts = _uCtProjectPanel->get_mounts();
+    return mounts.empty() ? std::string{} : mounts.front();
+}
+
+std::vector<Glib::ustring> CtMainWin::_mirror_name_chain_of(Gtk::TreeModel::iterator nodeIter)
+{
+    std::vector<Glib::ustring> chain;
+    CtTreeIter ctIter = get_tree_store().to_ct_tree_iter(nodeIter);
+    while (ctIter) {
+        chain.push_back(ctIter.get_node_name());
+        ctIter = ctIter.parent();
+    }
+    std::reverse(chain.begin(), chain.end());
+    return chain;
+}
+
+std::vector<Glib::ustring> CtMainWin::_mirror_chain_from_path(const std::string& fsPath)
+{
+    std::vector<Glib::ustring> chain;
+    const std::string mountRoot = _mirror_mount_root();
+    if (mountRoot.empty() or fsPath.size() <= mountRoot.size()
+        or fsPath.compare(0, mountRoot.size(), mountRoot) != 0) {
+        return chain;
+    }
+    const std::string rest = fsPath.substr(mountRoot.size() + 1);
+    size_t start = 0;
+    while (start < rest.size()) {
+        const size_t pos = rest.find(G_DIR_SEPARATOR_S, start);
+        if (pos == std::string::npos) {
+            chain.push_back(rest.substr(start));
+            break;
+        }
+        chain.push_back(rest.substr(start, pos - start));
+        start = pos + 1;
+    }
+    return chain;
+}
+
+Gtk::TreeModel::iterator CtMainWin::_mirror_find_node_by_chain(const std::vector<Glib::ustring>& chain)
+{
+    if (chain.empty()) {
+        return Gtk::TreeModel::iterator{};
+    }
+    CtTreeStore& ts = get_tree_store();
+    std::function<Gtk::TreeModel::iterator(const Gtk::TreeNodeChildren&, size_t)> findLevel =
+        [&findLevel, &ts, &chain](const Gtk::TreeNodeChildren& level, size_t depth) -> Gtk::TreeModel::iterator {
+            for (auto& row : level) {
+                if (ts.to_ct_tree_iter(row).get_node_name() == chain[depth]) {
+                    if (depth + 1 == chain.size()) {
+                        return row;
+                    }
+                    return findLevel(row.children(), depth + 1);
+                }
+            }
+            return Gtk::TreeModel::iterator{};
+        };
+    return findLevel(ts.get_store()->children(), 0);
+}
+
+void CtMainWin::_mirror_reveal_folder()
+{
+    if (_mirrorBusy) {
+        return;
+    }
+    if (_uCtProjectPanel->get_mounts().empty()) {
+        return;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_name_chain_of(curr_tree_iter());
+    if (chain.empty()) {
+        return;
+    }
+    std::string fsPath = _mirror_mount_root();
+    for (const Glib::ustring& name : chain) {
+        fsPath = Glib::build_filename(fsPath, name);
+    }
+    _mirrorBusy = true;
+    _uCtProjectPanel->reveal_path(fsPath);
+    _mirrorBusy = false;
+}
+
+void CtMainWin::_mirror_on_folder_selected(const std::string& fsPath)
+{
+    if (_mirrorBusy) {
+        return;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_chain_from_path(fsPath);
+    if (chain.empty()) {
+        return; // the mount root itself or a foreign path: no notebook mirror
+    }
+    Gtk::TreeModel::iterator nodeIter = _mirror_find_node_by_chain(chain);
+    if (nodeIter) {
+        _mirrorBusy = true;
+        get_tree_view().set_cursor_safe(nodeIter);
+        _mirrorBusy = false;
+    }
+}
+
+void CtMainWin::_mirror_on_folder_created(const std::string& fsPath)
+{
+    const std::vector<Glib::ustring> chain = _mirror_chain_from_path(fsPath);
+    if (chain.empty()) {
+        return;
+    }
+    // already mirrored?
+    if (_mirror_find_node_by_chain(chain)) {
+        return;
+    }
+    // the parent chain must exist; a folder directly under the mount root
+    // mirrors a new top-level notebook node
+    Gtk::TreeModel::iterator parentIter;
+    if (chain.size() > 1) {
+        parentIter = _mirror_find_node_by_chain(std::vector<Glib::ustring>(chain.begin(), chain.end() - 1));
+        if (not parentIter) {
+            return; // no matching parent in the notebook tree: do not guess
+        }
+    }
+    CtTreeStore& ts = get_tree_store();
+    CtNodeData nodeData{};
+    nodeData.name = chain.back();
+    nodeData.syntax = CtConst::RICH_TEXT_ID;
+    nodeData.pTextBuffer = get_new_text_buffer();
+    nodeData.tsCreation = nodeData.tsLastSave = std::time(nullptr);
+    nodeData.nodeId = ts.node_id_get();
+    Gtk::TreeModel::iterator newIter = parentIter ? ts.append_node(&nodeData, &parentIter)
+                                                  : ts.append_node(&nodeData);
+    ts.to_ct_tree_iter(newIter).pending_new_db_node();
+    ts.nodes_sequences_fix(newIter->parent(), false);
+    update_window_save_needed();
+}
+
+void CtMainWin::mirror_create_folder_from_node(const Gtk::TreeModel::iterator& nodeIter)
+{
+    if (not nodeIter or _uCtProjectPanel->get_mounts().empty()) {
+        return;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_name_chain_of(nodeIter);
+    if (chain.empty()) {
+        return;
+    }
+    std::string fsPath = _mirror_mount_root();
+    for (const Glib::ustring& name : chain) {
+        fsPath = Glib::build_filename(fsPath, name);
+    }
+    g_mkdir_with_parents(fsPath.c_str(), 0755); // no-op when it already exists; fs monitors refresh the panel
 }

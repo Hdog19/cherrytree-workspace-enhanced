@@ -336,6 +336,7 @@ Gtk::TreeModel::iterator CtActions::_node_add_with_data(Gtk::TreeModel::iterator
     ct_treestore.update_node_aux_icon(nodeCtIter);
     _pCtMainWin->get_tree_view().set_cursor_safe(nodeIter);
     _pCtMainWin->get_text_view().mm().grab_focus();
+    _pCtMainWin->mirror_create_folder_from_node(nodeIter); // notebook <-> workspace mirror link
     return nodeIter;
 }
 
