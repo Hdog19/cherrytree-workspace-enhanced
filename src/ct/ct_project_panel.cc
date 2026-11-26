@@ -81,6 +81,10 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
 
     _sigcConnections.push_back(_treeView.signal_test_expand_row().connect(
         sigc::mem_fun(*this, &CtProjectPanel::_on_test_expand_row)));
+    _sigcConnections.push_back(_treeView.signal_row_expanded().connect(
+        sigc::mem_fun(*this, &CtProjectPanel::_on_row_expanded_sig)));
+    _sigcConnections.push_back(_treeView.signal_row_collapsed().connect(
+        sigc::mem_fun(*this, &CtProjectPanel::_on_row_collapsed_sig)));
     _sigcConnections.push_back(_treeView.signal_row_activated().connect(
         sigc::mem_fun(*this, &CtProjectPanel::_on_row_activated)));
     _sigcConnections.push_back(_treeView.signal_button_press_event().connect(
@@ -194,6 +198,9 @@ void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
         return; // already showing this document's workspace
     }
     _docFilePath = docFilePath;
+    // per-document sidecar state must not leak across documents
+    _entryOrder.clear();
+    _expandedFsPaths.clear();
     if (docFilePath.empty()) {
         // no document opened: start with an empty workspace
         set_workspace({}, {});
@@ -212,17 +219,16 @@ void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
             }
             if (kf.has_group("EntryOrder")) {
                 for (const Glib::ustring& key : kf.get_keys("EntryOrder")) {
-                    const std::string hexKey = key.raw();
-                    std::string dirPath;
-                    dirPath.reserve(hexKey.size() / 2);
-                    for (size_t i = 0; i + 1 < hexKey.size(); i += 2) {
-                        dirPath.push_back(static_cast<char>(std::stoi(hexKey.substr(i, 2), nullptr, 16)));
-                    }
                     std::vector<std::string> names;
                     for (const Glib::ustring& s : kf.get_string_list("EntryOrder", key)) {
                         names.push_back(s.raw());
                     }
-                    _entryOrder[dirPath] = std::move(names);
+                    _entryOrder[_order_key_decode(key.raw())] = std::move(names);
+                }
+            }
+            if (kf.has_group("Expanded")) {
+                for (const Glib::ustring& key : kf.get_keys("Expanded")) {
+                    _expandedFsPaths.insert(_order_key_decode(key.raw()));
                 }
             }
             set_workspace(mounts, shortcuts);
@@ -319,6 +325,10 @@ void CtProjectPanel::_persist()
         kf.set_string_list("EntryOrder", _order_key_encode(pair.first),
                            std::vector<Glib::ustring>(pair.second.begin(), pair.second.end()));
     }
+    // expanded folders, restored when the document is reopened
+    for (const std::string& expandedPath : _expandedFsPaths) {
+        kf.set_string("Expanded", _order_key_encode(expandedPath), "1");
+    }
     try {
         kf.save_to_file(_sidecar_path());
     }
@@ -355,8 +365,9 @@ void CtProjectPanel::_populate_root()
     }
 
     // remember expanded folders by filesystem path (stable across reorders and moves;
-    // tree row numbers shift when entries are added/removed, which used to collapse everything)
-    std::set<std::string> expandedPaths;
+    // tree row numbers shift when entries are added/removed, which used to collapse everything);
+    // start from the persisted expansion (restores it right after opening the document)
+    std::set<std::string> expandedPaths = _expandedFsPaths;
     std::function<void(const Gtk::TreeModel::Children&)> collectExpanded =
         [&](const Gtk::TreeModel::Children& children) {
             for (auto& row : children) {
@@ -418,6 +429,8 @@ void CtProjectPanel::_populate_root()
 
     // restore expansion (deeper levels lazy-fill synchronously while expanding)
     _restore_expanded_rows(_rTreeStore->children(), expandedPaths);
+    // remember what actually ended up expanded (dirs that vanished drop out naturally)
+    _expandedFsPaths = expandedPaths;
 }
 
 bool CtProjectPanel::_is_row_dummy(const Gtk::TreeModel::iterator& iter)
@@ -523,6 +536,9 @@ void CtProjectPanel::_populate_dir(const std::string& dirPath, const Gtk::TreeMo
         row[_columns.colNodeId] = 0;
         row[_columns.colDummy] = false;
         if (entry.second) {
+            // Gio::FileMonitor does not watch subdirs recursively: hook every populated
+            // directory too, so external changes at any depth trigger a refresh
+            _add_dir_monitor(fullPath);
             // placeholder child so that the expander arrow is shown for lazy population
             Gtk::TreeModel::Row dummyRow = *_rTreeStore->append(row.children());
             dummyRow[_columns.colName] = "";
@@ -1036,6 +1052,17 @@ std::string CtProjectPanel::_order_key_encode(const std::string& dirPath)
     return key;
 }
 
+// the inverse of _order_key_encode
+std::string CtProjectPanel::_order_key_decode(const std::string& hex)
+{
+    std::string out;
+    out.reserve(hex.size() / 2);
+    for (size_t i = 0; i + 1 < hex.size(); i += 2) {
+        out.push_back(static_cast<char>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    }
+    return out;
+}
+
 // the custom order of a directory's entries; on the first visit it starts as
 // "directories first, then alphabetical" and is fixed from then on (no auto-sorting)
 std::vector<std::string>& CtProjectPanel::_ensure_entry_order(const std::string& dirPath)
@@ -1501,33 +1528,88 @@ void CtProjectPanel::_start_file_monitors()
 {
     _stop_file_monitors();
     for (const std::string& mountPath : _mountFolders) {
-        try {
-            auto file = Gio::File::create_for_path(mountPath);
-            auto monitor = file->monitor_directory(Gio::FILE_MONITOR_NONE);
-            if (monitor) {
-                _fileMonitors.push_back(monitor);
-                monitor->signal_changed().connect(
-                    [this](const Glib::RefPtr<Gio::File>&, const Glib::RefPtr<Gio::File>&, Gio::FileMonitorEvent) {
-                        // debounce: multiple events can be emitted for one operation
-                        _pendingRefreshConn.disconnect();
-                        _pendingRefreshConn = Glib::signal_timeout().connect(
-                            [this]() {
-                                _populate_root();
-                                return false;
-                            }, 300);
-                    });
-            }
-        }
-        catch (const Glib::Error& ex) {
-            spdlog::warn("CtProjectPanel: failed to monitor dir {}, {}", mountPath, ex.what().c_str());
+        _add_dir_monitor(mountPath);
+    }
+}
+
+void CtProjectPanel::_add_dir_monitor(const std::string& dirPath)
+{
+    if (dirPath.empty() or _dirMonitors.count(dirPath)) {
+        return; // already watched
+    }
+    try {
+        auto file = Gio::File::create_for_path(dirPath);
+        auto monitor = file->monitor_directory(Gio::FILE_MONITOR_NONE);
+        if (monitor) {
+            _dirMonitors[dirPath] = monitor;
+            monitor->signal_changed().connect(
+                [this, dirPath](const Glib::RefPtr<Gio::File>& changedFile, const Glib::RefPtr<Gio::File>&,
+                                Gio::FileMonitorEvent event) {
+                    if (event == Gio::FILE_MONITOR_EVENT_DELETED and changedFile
+                        and changedFile->get_path() == dirPath) {
+                        // the watched directory itself was removed: its monitor is dead weight
+                        _dirMonitors.erase(dirPath);
+                    }
+                    _on_fs_changed();
+                });
         }
     }
+    catch (const Glib::Error& ex) {
+        spdlog::warn("CtProjectPanel: failed to monitor dir {}, {}", dirPath, ex.what().c_str());
+    }
+}
+
+void CtProjectPanel::_on_fs_changed()
+{
+    spdlog::debug("workspace: external fs change detected, refreshing");
+    // debounce: multiple events can be emitted for one operation
+    _pendingRefreshConn.disconnect();
+    _pendingRefreshConn = Glib::signal_timeout().connect(
+        [this]() {
+            if (not _is_empty_workspace()) {
+                _populate_root();
+            }
+            return false;
+        }, 300);
 }
 
 void CtProjectPanel::_stop_file_monitors()
 {
-    for (auto& monitor : _fileMonitors) {
-        monitor->cancel();
+    for (auto& pair : _dirMonitors) {
+        pair.second->cancel();
     }
-    _fileMonitors.clear();
+    _dirMonitors.clear();
+}
+
+void CtProjectPanel::_on_row_expanded_sig(const Gtk::TreeModel::iterator& iter, const Gtk::TreeModel::Path&)
+{
+    if (not iter) {
+        return;
+    }
+    const std::string rowFsPath = Glib::ustring{(*iter)[_columns.colPath]}.raw();
+    if (not rowFsPath.empty() and (bool)(*iter)[_columns.colIsDir]) {
+        if (_expandedFsPaths.insert(rowFsPath).second) {
+            _schedule_expand_save();
+        }
+    }
+}
+
+void CtProjectPanel::_on_row_collapsed_sig(const Gtk::TreeModel::iterator& iter, const Gtk::TreeModel::Path&)
+{
+    if (not iter) {
+        return;
+    }
+    const std::string rowFsPath = Glib::ustring{(*iter)[_columns.colPath]}.raw();
+    if (not rowFsPath.empty() and _expandedFsPaths.erase(rowFsPath) > 0) {
+        _schedule_expand_save();
+    }
+}
+
+void CtProjectPanel::_schedule_expand_save()
+{
+    _expandSaveConn.disconnect();
+    _expandSaveConn = Glib::signal_timeout().connect([this]() {
+        _persist();
+        return false;
+    }, 800);
 }

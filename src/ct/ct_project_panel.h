@@ -124,6 +124,12 @@ protected:
     Glib::RefPtr<Gdk::Pixbuf> _get_entry_icon(const std::string& path, bool isDir);
     void          _start_file_monitors();
     void          _stop_file_monitors();
+    void          _add_dir_monitor(const std::string& dirPath); // Gio::FileMonitor is not recursive: watch each populated dir
+    void          _on_fs_changed(); // debounced full refresh on any watched-dir change
+    void          _on_row_expanded_sig(const Gtk::TreeModel::iterator& iter, const Gtk::TreeModel::Path&);
+    void          _on_row_collapsed_sig(const Gtk::TreeModel::iterator& iter, const Gtk::TreeModel::Path&);
+    void          _schedule_expand_save(); // debounced persist of the expansion state
+    static std::string _order_key_decode(const std::string& hex);
     void          _refresh_parent_of(const std::string& parentDirPath);
     void          _persist();
     std::string   _sidecar_path() const;
@@ -141,7 +147,11 @@ protected:
     bool             _searchMode{false};
     Glib::ustring    _searchQuery;
     std::vector<std::pair<std::string, bool>> _searchResults; // <path, isDir>
-    std::vector<Glib::RefPtr<Gio::FileMonitor>> _fileMonitors;
+    std::map<std::string, Glib::RefPtr<Gio::FileMonitor>> _dirMonitors; // by watched dir path
+    // expanded folder paths (persisted in the sidecar, restored when the doc is attached);
+    // keeping it in sync also keeps the recursive fs monitors hooked at every depth
+    std::set<std::string> _expandedFsPaths;
+    sigc::connection _expandSaveConn;
     sigc::connection _pendingRefreshConn;
     std::list<sigc::connection> _sigcConnections;
     // custom display order per directory (persisted in the sidecar): entries are shown
