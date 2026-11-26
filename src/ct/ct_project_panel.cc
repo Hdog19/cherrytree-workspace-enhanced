@@ -1545,10 +1545,21 @@ void CtProjectPanel::_add_dir_monitor(const std::string& dirPath)
             monitor->signal_changed().connect(
                 [this, dirPath](const Glib::RefPtr<Gio::File>& changedFile, const Glib::RefPtr<Gio::File>&,
                                 Gio::FileMonitorEvent event) {
+                    if (changedFile and changedFile->get_path() == _sidecar_path()) {
+                        return; // our own sidecar writes must not feed back into refreshes
+                    }
                     if (event == Gio::FILE_MONITOR_EVENT_DELETED and changedFile
                         and changedFile->get_path() == dirPath) {
-                        // the watched directory itself was removed: its monitor is dead weight
-                        _dirMonitors.erase(dirPath);
+                        // the watched directory itself was removed: drop its monitor,
+                        // but only via an idle callback -- erasing (and thus destroying)
+                        // the emitting monitor during its own signal emission is a crash
+                        Glib::signal_idle().connect_once([this, dirPath]() {
+                            auto it = _dirMonitors.find(dirPath);
+                            if (it != _dirMonitors.end()) {
+                                it->second->cancel();
+                                _dirMonitors.erase(it);
+                            }
+                        });
                     }
                     _on_fs_changed();
                 });
