@@ -130,6 +130,7 @@ protected:
     void          _on_row_collapsed_sig(const Gtk::TreeModel::iterator& iter, const Gtk::TreeModel::Path&);
     void          _schedule_expand_save(); // debounced persist of the expansion state
     static std::string _order_key_decode(const std::string& hex);
+    bool          _dir_has_visible_entries(const std::string& dirPath) const;
     void          _refresh_parent_of(const std::string& parentDirPath);
     void          _persist();
     std::string   _sidecar_path() const;

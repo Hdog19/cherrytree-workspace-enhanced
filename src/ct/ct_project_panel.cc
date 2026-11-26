@@ -539,14 +539,16 @@ void CtProjectPanel::_populate_dir(const std::string& dirPath, const Gtk::TreeMo
             // Gio::FileMonitor does not watch subdirs recursively: hook every populated
             // directory too, so external changes at any depth trigger a refresh
             _add_dir_monitor(fullPath);
-            // placeholder child so that the expander arrow is shown for lazy population
-            Gtk::TreeModel::Row dummyRow = *_rTreeStore->append(row.children());
-            dummyRow[_columns.colName] = "";
-            dummyRow[_columns.colPath] = "";
-            dummyRow[_columns.colIsDir] = false;
-            dummyRow[_columns.colDummy] = true;
-            dummyRow[_columns.colKind] = -1;
-            dummyRow[_columns.colNodeId] = 0;
+            if (_dir_has_visible_entries(fullPath)) {
+                // placeholder child so that the expander arrow is shown for lazy population
+                Gtk::TreeModel::Row dummyRow = *_rTreeStore->append(row.children());
+                dummyRow[_columns.colName] = "";
+                dummyRow[_columns.colPath] = "";
+                dummyRow[_columns.colIsDir] = false;
+                dummyRow[_columns.colDummy] = true;
+                dummyRow[_columns.colKind] = -1;
+                dummyRow[_columns.colNodeId] = 0;
+            }
         }
     }
 
@@ -1063,6 +1065,24 @@ std::string CtProjectPanel::_order_key_decode(const std::string& hex)
     return out;
 }
 
+
+// whether a directory contains any entries the panel would show (non-hidden);
+// used to decide whether the expander arrow should be shown at all
+bool CtProjectPanel::_dir_has_visible_entries(const std::string& dirPath) const
+{
+    try {
+        Glib::Dir dir{dirPath};
+        for (const std::string& name : dir) {
+            if (not name.empty() and name[0] != '.') {
+                return true;
+            }
+        }
+        return false; // empty (or only hidden entries): no expander arrow
+    }
+    catch (const Glib::Error&) {
+        return true; // unreadable: keep the arrow so the user can still try to open it
+    }
+}
 // the custom order of a directory's entries; on the first visit it starts as
 // "directories first, then alphabetical" and is fixed from then on (no auto-sorting)
 std::vector<std::string>& CtProjectPanel::_ensure_entry_order(const std::string& dirPath)
