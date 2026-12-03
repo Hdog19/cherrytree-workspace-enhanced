@@ -172,9 +172,10 @@ CtMainWin::CtMainWin(bool                            no_gui,
         gtk_widget_set_visual(GTK_WIDGET(gobj()), visual->gobj());
     }
     signal_map().connect([this]() {
-        if (get_ct_config()->uiAcrylicGlass) {
-            apply_acrylic(true);
-        }
+        Glib::signal_idle().connect([this]() -> bool {
+            apply_acrylic(get_ct_config()->uiAcrylicGlass);
+            return false;
+        });
     });
 #endif
 #if GTKMM_MAJOR_VERSION >= 4
@@ -855,24 +856,6 @@ void CtMainWin::update_theme()
 
     std::string css_str;
     css_str.reserve(1100);
-    if (get_ct_config()->uiDarkMode) {
-        css_str += R"css(
-            /* modern dark flat accents */
-            window { background-color: #1e1e23; color: #e8e8ea; }
-            menubar { background-color: #1e1e23; }
-            toolbar { background-image: none; background-color: #232329; }
-            button { border-radius: 6px; background-image: none; }
-            button:hover { background-color: #2e2e36; }
-            button:active { background-color: #383842; }
-            entry, spinbutton { border-radius: 6px; }
-            scrollbar slider { border-radius: 8px; background-color: #4a4a55; }
-            tooltip { background-color: #1e1e23; border-radius: 8px; }
-        )css";
-        if (get_ct_config()->uiAcrylicGlass) {
-            // translucent window base so the acrylic backdrop shows through
-            css_str += R"css( window { background-color: rgba(30,30,35,0.72); } )css";
-        }
-    }
     css_str += ".ct-view-panel.ct-view-rich-text" + rtFont;
     css_str += ".ct-view-panel.ct-view-plain-text" + plFont;
     css_str += ".ct-view-panel.ct-view-code" + codeFont;
@@ -914,6 +897,66 @@ void CtMainWin::update_theme()
     css_str += ".ct-toolbar4 separator.ct-toolbar4-separator { margin: 0px 3px 0px 3px; min-width: 1px; } ";
 #endif
     css_str += "textview border { background-color: transparent; } "; // Loss of transparency with PNGs (#1402, #2132)
+    if (get_ct_config()->uiDarkMode) {
+        // Full flat dark theme for the win32 built-in GTK theme: prefer-dark-theme has
+        // no effect on it, so every widget node is styled explicitly. Appended LAST so
+        // it also wins over the user tree colors written into css_str above.
+        css_str += R"css(
+            window, .background { background-color: #1e1f26; color: #d8dae0; }
+            menubar { background-color: #25262e; color: #d8dae0; border: none; }
+            headerbar, .titlebar, window.csd headerbar {
+                background-color: #1e1f26; color: #d8dae0; border: none; box-shadow: none;
+            }
+            headerbar button.titlebutton, .titlebar button.titlebutton {
+                background-color: transparent; color: #d8dae0; border: none;
+            }
+            menubar > menuitem { color: #d8dae0; padding: 2px 6px; }
+            menubar > menuitem:hover { background-color: #343641; color: #ffffff; }
+            menu { background-color: #25262e; color: #d8dae0; border: 1px solid #3a3c46; border-radius: 8px; padding: 4px; }
+            menu > menuitem { color: #d8dae0; }
+            menu > menuitem:hover { background-color: #3a6fd8; color: #ffffff; }
+            separator, menu separator { background-color: #3a3c46; }
+            toolbar, .toolbar { background-color: #25262e; background-image: none; border: none; box-shadow: none; }
+            toolbar image { opacity: 0.78; }
+            button, toolbar button { background-image: none; background-color: transparent; color: #d8dae0; border: 1px solid transparent; border-radius: 6px; }
+            button:hover, toolbar button:hover { background-color: #343641; }
+            button:active, button:checked, toolbar button:checked { background-color: #3d4050; }
+            entry, spinbutton, .entry { background-color: #1a1b21; color: #d8dae0; border: 1px solid #3a3c46; border-radius: 6px; }
+            entry:focus, button:focus { border-color: #4c8bf5; }
+            selection { background-color: #3a6fd8; color: #ffffff; }
+            treeview.view, treeview, .ct-tree-panel, .ct-tree-scroll-panel, .ct-header-panel {
+                background-color: #25262e; color: #d8dae0; border: none;
+            }
+            treeview.view:selected, treeview:selected, .ct-tree-panel:selected {
+                background-color: #3a6fd8; color: #ffffff;
+            }
+            treeview.view:hover { background-color: #2f313c; }
+            treeview header, treeview header button, .ct-header-panel button {
+                background-color: #25262e; color: #8b8f9a; border: none;
+            }
+            scrolledwindow, viewport, frame, paned, notebook, box, grid { background-color: transparent; }
+            frame > border { border: 1px solid #3a3c46; }
+            paned > separator { background-color: #3a3c46; }
+            notebook > header { background-color: #25262e; border: none; }
+            notebook tab { background-color: #25262e; color: #8b8f9a; border-radius: 6px 6px 0 0; border: none; }
+            notebook tab:checked { background-color: #1e1f26; color: #d8dae0; }
+            scrollbar { background-color: transparent; border: none; }
+            scrollbar trough { background-color: transparent; }
+            scrollbar slider { background-color: #4a4d5a; border-radius: 8px; min-width: 8px; min-height: 8px; }
+            scrollbar slider:hover { background-color: #5c6070; }
+            label { color: #d8dae0; }
+            .dim-label { color: #8b8f9a; }
+            statusbar, .ct-status-bar { background-color: #25262e; color: #8b8f9a; }
+            tooltip, .tooltip { background-color: #25262e; color: #d8dae0; border: 1px solid #3a3c46; border-radius: 8px; }
+            dialog, .dialog { background-color: #1e1f26; color: #d8dae0; }
+            dialog button, .dialog button { background-color: #343641; color: #d8dae0; border-radius: 6px; }
+            checkbutton, radiobutton, switch, combobox { color: #d8dae0; }
+            combobox window, combobox menu { background-color: #25262e; color: #d8dae0; }
+            progressbar trough, scale trough { background-color: #3a3c46; }
+            progressbar progress { background-color: #4c8bf5; }
+            infobar { background-color: #25262e; color: #d8dae0; border: none; }
+        )css";
+    }
     //printf("css_str_len=%zu\n", css_str.size());
 
     if (_css_provider_theme) {
@@ -1861,6 +1904,26 @@ void CtMainWin::apply_acrylic(bool enable)
     if (not hwnd) {
         return;
     }
+    // the native Windows title bar is not themed by GTK; ask DWM for dark mode
+    const HWND rootHwnd = GetAncestor(hwnd, GA_ROOT);
+    const HWND target = rootHwnd ? rootHwnd : hwnd;
+    HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll");
+    if (dwmapi) {
+        using pfnDwmSetWindowAttribute = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+        const pfnDwmSetWindowAttribute dwmSet = reinterpret_cast<pfnDwmSetWindowAttribute>(
+            reinterpret_cast<void*>(GetProcAddress(dwmapi, "DwmSetWindowAttribute")));
+        if (dwmSet) {
+            BOOL immersiveDark = get_ct_config()->uiDarkMode ? TRUE : FALSE;
+            dwmSet(target, 19 /*old builds*/, &immersiveDark, sizeof(immersiveDark));
+            const HRESULT hrDark = dwmSet(target, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &immersiveDark, sizeof(immersiveDark));
+            // Windows 11: explicit caption/text colors (COLORREF = 0x00BBGGRR)
+            DWORD caption = get_ct_config()->uiDarkMode ? 0x00261F1E : 0x00FFFFFF;
+            DWORD captionText = get_ct_config()->uiDarkMode ? 0x00E0DAD8 : 0x00000000;
+            const HRESULT hrCap = dwmSet(target, 35 /*DWMWA_CAPTION_COLOR*/, &caption, sizeof(caption));
+            dwmSet(target, 36 /*DWMWA_TEXT_COLOR*/, &captionText, sizeof(captionText));
+        }
+        FreeLibrary(dwmapi);
+    }
     // undocumented DWM API for the acrylic blur backdrop (Windows 10+)
     struct ACCENT_POLICY { int AccentState; int AccentFlags; unsigned GradientColor; int AnimationId; };
     using pfnSWCA = BOOL(WINAPI*)(HWND, DWORD, ACCENT_POLICY*, DWORD);
@@ -1869,9 +1932,11 @@ void CtMainWin::apply_acrylic(bool enable)
     if (not setWinComposition) {
         return;
     }
-    ACCENT_POLICY policy{};
-    policy.AccentState = enable ? 4 /*ACCENT_ENABLE_ACRYLICBLURBEHIND*/ : 0 /*ACCENT_DISABLED*/;
-    policy.GradientColor = enable ? 0xB41E1E22 : 0; // ABGR: dark tint, ~70% alpha
-    setWinComposition(hwnd, 2 /*WCA_ACCENT_POLICY*/, &policy, sizeof(policy));
+    if (enable) {
+        ACCENT_POLICY policy{};
+        policy.AccentState = 4 /*ACCENT_ENABLE_ACRYLICBLURBEHIND*/;
+        policy.GradientColor = 0xB41E1E22; // ABGR: dark tint, ~70% alpha
+        setWinComposition(hwnd, 2 /*WCA_ACCENT_POLICY*/, &policy, sizeof(policy));
+    }
 #endif
 }

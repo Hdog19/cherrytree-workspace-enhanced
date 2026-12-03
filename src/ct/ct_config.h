@@ -263,7 +263,7 @@ public:
     bool                                        toolbarTooltips{true};
     bool                                        systrayOn{false};
     bool                                        uiDarkMode{true}; // modern dark flat interface
-    bool                                        uiAcrylicGlass{true}; // experimental acrylic/blur backdrop on Windows
+    bool                                        uiAcrylicGlass{false}; // experimental acrylic/blur backdrop on Windows
     bool                                        startOnSystray{false};
     bool                                        autosaveOn{true};
     int                                         autosaveMinutes{1};

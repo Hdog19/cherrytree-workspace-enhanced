@@ -320,6 +320,7 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     checkbutton_dark_ui->signal_toggled().connect([this, pCb = checkbutton_dark_ui](){
         _pConfig->uiDarkMode = pCb->get_active();
         _pCtMainWin->update_theme();
+        _pCtMainWin->apply_acrylic(_pConfig->uiAcrylicGlass);
     });
     checkbutton_acrylic->set_active(_pConfig->uiAcrylicGlass);
     checkbutton_acrylic->signal_toggled().connect([this, pCb = checkbutton_acrylic](){
