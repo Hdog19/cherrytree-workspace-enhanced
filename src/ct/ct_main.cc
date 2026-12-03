@@ -62,6 +62,22 @@ int main(int argc, char *argv[])
         (void)Glib::setenv("GSK_RENDERER", "cairo", true/*overwrite*/);
     }
 #endif
+#ifdef _WIN32
+    // HiDPI: GTK3 only supports integer GDK_SCALE; detect the system DPI automatically
+    // (96dpi=1x, 144dpi and above=2x, 216dpi and above=3x). A GDK_SCALE exported by
+    // the user always wins over this autodetection.
+    if (Glib::getenv("GDK_SCALE").empty()) {
+        HDC hdc = GetDC(nullptr);
+        const int dpi = hdc ? GetDeviceCaps(hdc, LOGPIXELSX) : 96;
+        if (hdc) {
+            ReleaseDC(nullptr, hdc);
+        }
+        const int scale = dpi >= 216 ? 3 : (dpi >= 144 ? 2 : 1);
+        if (scale > 1) {
+            (void)Glib::setenv("GDK_SCALE", std::to_string(scale), true/*overwrite*/);
+        }
+    }
+#endif
 
 #if !defined(_WIN32) && !defined(__APPLE__)
     try {

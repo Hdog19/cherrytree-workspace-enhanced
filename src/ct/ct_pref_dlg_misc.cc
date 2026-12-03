@@ -109,6 +109,8 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     auto checkbutton_start_dialog = Gtk::manage(new Gtk::CheckButton{_("Show Start Dialog When No Document Is Loaded")});
     auto checkbutton_mod_time_sentinel = Gtk::manage(new Gtk::CheckButton{_("Reload After External Update to CT* File")});
     auto checkbutton_debug_log = Gtk::manage(new Gtk::CheckButton{_("Enable Debug Log")});
+    auto checkbutton_dark_ui = Gtk::manage(new Gtk::CheckButton{_("Modern Dark Interface")});
+    auto checkbutton_acrylic = Gtk::manage(new Gtk::CheckButton{_("Acrylic Blur Backdrop (experimental, Windows)")});
 #if GTKMM_MAJOR_VERSION < 4
     auto file_chooser_button_debug_log_dir = Gtk::manage(new Gtk::FileChooserButton{_("Debug Log Directory"),
                                                                                     Gtk::FileChooserAction::FILE_CHOOSER_ACTION_SELECT_FOLDER});
@@ -143,6 +145,8 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     vbox_misc_misc->pack_start(*checkbutton_newer_version, false, false);
     vbox_misc_misc->pack_start(*checkbutton_reload_doc_last, false, false);
     vbox_misc_misc->pack_start(*checkbutton_start_dialog, false, false);
+    vbox_misc_misc->pack_start(*checkbutton_dark_ui, false, false);
+    vbox_misc_misc->pack_start(*checkbutton_acrylic, false, false);
     vbox_misc_misc->pack_start(*checkbutton_mod_time_sentinel, false, false);
     vbox_misc_misc->pack_start(*hbox_debug_log, false, false);
 #else
@@ -311,6 +315,16 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     });
     checkbutton_autosave_on_quit->signal_toggled().connect([this, pCheckbutton_autosave_on_quit=checkbutton_autosave_on_quit](){
         _pConfig->autosaveOnQuit = pCheckbutton_autosave_on_quit->get_active();
+    });
+    checkbutton_dark_ui->set_active(_pConfig->uiDarkMode);
+    checkbutton_dark_ui->signal_toggled().connect([this, pCb = checkbutton_dark_ui](){
+        _pConfig->uiDarkMode = pCb->get_active();
+        _pCtMainWin->update_theme();
+    });
+    checkbutton_acrylic->set_active(_pConfig->uiAcrylicGlass);
+    checkbutton_acrylic->signal_toggled().connect([this, pCb = checkbutton_acrylic](){
+        _pConfig->uiAcrylicGlass = pCb->get_active();
+        _pCtMainWin->apply_acrylic(pCb->get_active());
     });
     checkbutton_backup_before_saving->signal_toggled().connect([this,
                                                                 pCheckbutton_backup_before_saving=checkbutton_backup_before_saving,

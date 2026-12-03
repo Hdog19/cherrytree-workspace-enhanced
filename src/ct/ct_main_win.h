@@ -479,6 +479,7 @@ public:
 public:
     // notebook-tree <-> workspace-folder mirror link (matched by node/folder names)
     void mirror_create_folder_from_node(const Gtk::TreeModel::iterator& nodeIter); // node created -> mkdir mirrored folder
+    void apply_acrylic(bool enable); // experimental acrylic/blur backdrop (Windows)
     Glib::Dispatcher dispatcherErrorMsg;
     ThreadSafeDEQueue<std::string, 2> errorsDEQueue;
 

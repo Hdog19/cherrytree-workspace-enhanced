@@ -28,6 +28,10 @@
 #include <sigc++/signal.h>
 #include <sigc++/functors/slot.h>
 #endif
+#ifdef _WIN32
+#include <windows.h>
+#include <gdk/gdkwin32.h>
+#endif
 #include "ct_main_win.h"
 #include "ct_actions.h"
 #include "ct_project_panel.h"
@@ -162,6 +166,17 @@ CtMainWin::CtMainWin(bool                            no_gui,
         sigc::mem_fun(*this, &CtMainWin::_mirror_on_folder_selected));
     _uCtProjectPanel->signal_folder_created.connect(
         sigc::mem_fun(*this, &CtMainWin::_mirror_on_folder_created));
+#ifdef _WIN32
+    // experimental acrylic backdrop: needs an rgba visual and the window mapped
+    if (auto visual = Gdk::Screen::get_default()->get_rgba_visual()) {
+        gtk_widget_set_visual(GTK_WIDGET(gobj()), visual->gobj());
+    }
+    signal_map().connect([this]() {
+        if (get_ct_config()->uiAcrylicGlass) {
+            apply_acrylic(true);
+        }
+    });
+#endif
 #if GTKMM_MAJOR_VERSION >= 4
     // GTK4 has no size-allocate signal: init the upper/lower split on first map + idle
     _uCtProjectPanel->signal_map().connect([this]() {
@@ -773,6 +788,7 @@ void CtMainWin::config_update_data_from_curr_status()
 
 void CtMainWin::update_theme()
 {
+    Gtk::Settings::get_default()->property_gtk_application_prefer_dark_theme() = get_ct_config()->uiDarkMode;
     auto font_to_string = [](const Pango::FontDescription& font, const Glib::ustring&
 #if defined(_WIN32)
                                                                                       fallbackFont
@@ -839,6 +855,24 @@ void CtMainWin::update_theme()
 
     std::string css_str;
     css_str.reserve(1100);
+    if (get_ct_config()->uiDarkMode) {
+        css_str += R"css(
+            /* modern dark flat accents */
+            window { background-color: #1e1e23; color: #e8e8ea; }
+            menubar { background-color: #1e1e23; }
+            toolbar { background-image: none; background-color: #232329; }
+            button { border-radius: 6px; background-image: none; }
+            button:hover { background-color: #2e2e36; }
+            button:active { background-color: #383842; }
+            entry, spinbutton { border-radius: 6px; }
+            scrollbar slider { border-radius: 8px; background-color: #4a4a55; }
+            tooltip { background-color: #1e1e23; border-radius: 8px; }
+        )css";
+        if (get_ct_config()->uiAcrylicGlass) {
+            // translucent window base so the acrylic backdrop shows through
+            css_str += R"css( window { background-color: rgba(30,30,35,0.72); } )css";
+        }
+    }
     css_str += ".ct-view-panel.ct-view-rich-text" + rtFont;
     css_str += ".ct-view-panel.ct-view-plain-text" + plFont;
     css_str += ".ct-view-panel.ct-view-code" + codeFont;
@@ -1813,4 +1847,31 @@ void CtMainWin::mirror_create_folder_from_node(const Gtk::TreeModel::iterator& n
         fsPath = Glib::build_filename(fsPath, name);
     }
     g_mkdir_with_parents(fsPath.c_str(), 0755); // no-op when it already exists; fs monitors refresh the panel
+}
+
+
+void CtMainWin::apply_acrylic(bool enable)
+{
+#ifdef _WIN32
+    auto pGdkWin = get_window();
+    if (not pGdkWin) {
+        return;
+    }
+    const HWND hwnd = reinterpret_cast<HWND>(gdk_win32_window_get_handle(pGdkWin->gobj()));
+    if (not hwnd) {
+        return;
+    }
+    // undocumented DWM API for the acrylic blur backdrop (Windows 10+)
+    struct ACCENT_POLICY { int AccentState; int AccentFlags; unsigned GradientColor; int AnimationId; };
+    using pfnSWCA = BOOL(WINAPI*)(HWND, DWORD, ACCENT_POLICY*, DWORD);
+    const pfnSWCA setWinComposition = reinterpret_cast<pfnSWCA>(reinterpret_cast<void*>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute")));
+    if (not setWinComposition) {
+        return;
+    }
+    ACCENT_POLICY policy{};
+    policy.AccentState = enable ? 4 /*ACCENT_ENABLE_ACRYLICBLURBEHIND*/ : 0 /*ACCENT_DISABLED*/;
+    policy.GradientColor = enable ? 0xB41E1E22 : 0; // ABGR: dark tint, ~70% alpha
+    setWinComposition(hwnd, 2 /*WCA_ACCENT_POLICY*/, &policy, sizeof(policy));
+#endif
 }
