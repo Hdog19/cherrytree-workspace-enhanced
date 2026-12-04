@@ -94,6 +94,8 @@ protected:
     void          _on_menu_add_file();
     void          _on_menu_new_folder();
     void          _on_menu_rename();
+    bool          _apply_fs_rename(const std::string& oldPath, const std::string& newName);
+    void          _on_name_cell_edited(const Glib::ustring& path, const Glib::ustring& new_text);
     void          _on_menu_delete();
     // quick action bar (arrow buttons): up/down reorder entries among their siblings
     // (custom order persisted per directory, no auto-sorting), left/right move for real

@@ -174,6 +174,7 @@ public:
     void          update_node_icon(const Gtk::TreeModel::iterator& treeIter);
     void          update_nodes_icon(Gtk::TreeModel::iterator father_iter,  bool cherry_only);
     void          update_node_aux_icon(const Gtk::TreeModel::iterator& treeIter);
+    void          on_node_name_edited(const Glib::ustring& path, const Glib::ustring& new_text);
 
     Gtk::TreeModel::iterator append_node(CtNodeData* pNodeData, const Gtk::TreeModel::iterator* pParentIter=nullptr);
     Gtk::TreeModel::iterator insert_node(CtNodeData* pNodeData, const Gtk::TreeModel::iterator& afterIter);

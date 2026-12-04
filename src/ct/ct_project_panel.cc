@@ -72,12 +72,19 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
         Gtk::CellRendererText* pCellText = Gtk::manage(new Gtk::CellRendererText);
         pColumn->pack_start(*pCellText, true);
         pColumn->add_attribute(pCellText->property_text(), _columns.colName);
+        pCellText->signal_edited().connect(sigc::mem_fun(*this, &CtProjectPanel::_on_name_cell_edited));
         // mouse-over shading: shade both renderers of the hovered row
         const auto hoverFunc = [this](Gtk::CellRenderer* pRenderer, const Gtk::TreeModel::const_iterator& iter) {
             _hover_paint(pRenderer, iter);
         };
         pColumn->set_cell_data_func(*pCellIcon, hoverFunc);
-        pColumn->set_cell_data_func(*pCellText, hoverFunc);
+        pColumn->set_cell_data_func(*pCellText, [this](Gtk::CellRenderer* pRenderer, const Gtk::TreeModel::const_iterator& iter) {
+            _hover_paint(pRenderer, iter);
+            // only real fs rows are inline-renameable (dummy placeholders / search results are not)
+            if (Gtk::CellRendererText* pTextRenderer = dynamic_cast<Gtk::CellRendererText*>(pRenderer)) {
+                pTextRenderer->property_editable() = not _searchMode and not (bool)(*iter)[_columns.colDummy];
+            }
+        });
         _treeView.append_column(*pColumn);
     }
 
@@ -932,29 +939,31 @@ Gtk::TreeModel::iterator CtProjectPanel::_selected_fs_entry()
 
 bool CtProjectPanel::_create_folder_in(const std::string& dirPath)
 {
-    Gtk::Dialog dialog{"新建文件夹", *static_cast<Gtk::Window*>(_pCtMainWin), true};
-    dialog.add_button("取消", Gtk::RESPONSE_CANCEL);
-    dialog.add_button("确定", Gtk::RESPONSE_OK);
-    dialog.set_default_response(Gtk::RESPONSE_OK);
-    Gtk::Entry entry;
-    entry.set_activates_default(true);
-    Gtk::Box* pBox = dialog.get_content_area();
-    pBox->pack_start(entry, Gtk::PACK_SHRINK);
-    pBox->show_all();
-    if (Gtk::RESPONSE_OK != dialog.run() or entry.get_text().empty()) {
+    // explorer-style: create right away with a default name, then let the user
+    // rename it inline in the tree (no name dialog)
+    std::string newName = "新建文件夹";
+    int idx = 2;
+    while (Glib::file_test(Glib::build_filename(dirPath, newName), Glib::FILE_TEST_EXISTS)) {
+        newName = Glib::ustring::compose("新建文件夹 (%1)", idx).raw();
+        ++idx;
+    }
+    const std::string newDirPath = Glib::build_filename(dirPath, newName);
+    if (g_mkdir_with_parents(newDirPath.c_str(), 0755) != 0) {
         return false;
     }
-    const std::string newDirPath = Glib::build_filename(dirPath, entry.get_text());
-    if (Glib::file_test(newDirPath, Glib::FILE_TEST_EXISTS)) {
-        CtDialogs::warning_dialog("同名文件夹已存在", *static_cast<Gtk::Window*>(_pCtMainWin));
-        return false;
+    _refresh_parent_of(dirPath);
+    signal_folder_created.emit(newDirPath);
+    // make sure the parent row is expanded so the new row is visible,
+    // then jump straight into inline rename
+    if (Gtk::TreeModel::iterator parentIter = _find_row_by_fs_path(dirPath)) {
+        _treeView.expand_row(_rTreeStore->get_path(parentIter), false);
     }
-    if (g_mkdir_with_parents(newDirPath.c_str(), 0755) == 0) {
-        _refresh_parent_of(dirPath);
-        signal_folder_created.emit(newDirPath);
-        return true;
+    if (Gtk::TreeModel::iterator newIter = _find_row_by_fs_path(newDirPath)) {
+        if (Gtk::TreeViewColumn* pCol = _treeView.get_column(0)) {
+            _treeView.set_cursor(_rTreeStore->get_path(newIter), *pCol, true);
+        }
     }
-    return false;
+    return true;
 }
 
 void CtProjectPanel::_move_entry_to(const fs::path& src, const fs::path& dstDir)
@@ -1275,9 +1284,9 @@ void CtProjectPanel::_on_menu_new_folder()
         return;
     }
     const std::string dirPath = (*iter)[_columns.colPath];
-    if (_create_folder_in(dirPath)) {
-        _populate_dir(dirPath, iter);
-    }
+    // _create_folder_in refreshes the tree and starts the inline rename itself;
+    // an extra _populate_dir here would rebuild rows under the active editor
+    (void)_create_folder_in(dirPath);
 }
 
 void CtProjectPanel::_on_menu_rename()
@@ -1302,14 +1311,22 @@ void CtProjectPanel::_on_menu_rename()
     if (Gtk::RESPONSE_OK != dialog.run() or entry.get_text().empty()) {
         return;
     }
-    const std::string newPath = Glib::build_filename(Glib::path_get_dirname(oldPath), entry.get_text());
+    (void)_apply_fs_rename(oldPath, entry.get_text().raw());
+}
+
+bool CtProjectPanel::_apply_fs_rename(const std::string& oldPath, const std::string& newName)
+{
+    const std::string newPath = Glib::build_filename(Glib::path_get_dirname(oldPath), newName);
+    if (newPath == oldPath) {
+        return true;
+    }
     if (Glib::file_test(newPath, Glib::FILE_TEST_EXISTS)) {
         CtDialogs::warning_dialog("目标名称已存在", *static_cast<Gtk::Window*>(_pCtMainWin));
-        return;
+        return false;
     }
     if (not fs::move_file(fs::path{oldPath}, fs::path{newPath})) {
         spdlog::error("CtProjectPanel: failed to rename {} to {}", oldPath, newPath);
-        return;
+        return false;
     }
     // keep the custom order table in sync (same directory, new name keeps the old position)
     {
@@ -1317,12 +1334,32 @@ void CtProjectPanel::_on_menu_rename()
         auto itOrder = _entryOrder.find(dirPath);
         if (itOrder != _entryOrder.end()) {
             const std::string oldName = Glib::path_get_basename(oldPath);
-            const std::string newName = Glib::path_get_basename(newPath);
-            std::replace(itOrder->second.begin(), itOrder->second.end(), oldName, newName);
+            std::replace(itOrder->second.begin(), itOrder->second.end(), oldName, Glib::path_get_basename(newPath));
             _persist();
         }
     }
     _refresh_parent_of(Glib::path_get_dirname(oldPath));
+    return true;
+}
+
+void CtProjectPanel::_on_name_cell_edited(const Glib::ustring& path, const Glib::ustring& new_text)
+{
+    if (_searchMode or new_text.empty()) {
+        return;
+    }
+    Gtk::TreeModel::iterator iter = _rTreeStore->get_iter(path);
+    if (not iter or _is_row_dummy(iter)) {
+        return;
+    }
+    Gtk::TreeModel::Row row = *iter;
+    if (KindNoteShortcut == (int)row[_columns.colKind]) {
+        return; // shortcuts live in the notebook, not on disk
+    }
+    const std::string oldPath = Glib::ustring{row[_columns.colPath]}.raw();
+    if (Glib::path_get_basename(oldPath) == new_text.raw()) {
+        return;
+    }
+    (void)_apply_fs_rename(oldPath, new_text.raw());
 }
 
 void CtProjectPanel::_on_menu_delete()

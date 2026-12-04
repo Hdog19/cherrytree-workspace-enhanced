@@ -341,6 +341,20 @@ Glib::ustring CtTreeIter::get_node_name() const
     return "";
 }
 
+void CtTreeStore::on_node_name_edited(const Glib::ustring& path, const Glib::ustring& new_text)
+{
+    Gtk::TreeModel::iterator iter = _rTreeStore->get_iter(path);
+    if (not iter or new_text.empty()) {
+        return;
+    }
+    CtTreeIter ctIter = to_ct_tree_iter(iter);
+    if (ctIter.get_node_name() == new_text) {
+        return;
+    }
+    ctIter.set_node_name(new_text);
+    update_node_aux_icon(ctIter);
+    _pCtMainWin->update_window_save_needed();
+}
 void CtTreeIter::set_node_name(const Glib::ustring& node_name)
 {
     if (*this) {
@@ -936,6 +950,9 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
         if (cellRenderers0.size() > 2) {
             Gtk::CellRendererText *pCellRendererText = dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[2]);
             if (nullptr != pCellRendererText) {
+                // explorer-style inline rename support (enter editing via set_cursor)
+                pCellRendererText->property_editable() = true;
+                pCellRendererText->signal_edited().connect(sigc::mem_fun(*this, &CtTreeStore::on_node_name_edited));
                 pTVCol0->add_attribute(pCellRendererText->property_weight(), _columns.colWeight);
                 pTVCol0->set_cell_data_func(
                     *pCellRendererText,

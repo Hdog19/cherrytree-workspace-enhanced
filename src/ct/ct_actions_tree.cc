@@ -261,12 +261,11 @@ void CtActions::_node_add(const CtDuplicateShared duplicate_shared,
     CtNodeData nodeData{};
     std::shared_ptr<CtNodeState> node_state;
     if (CtDuplicateShared::None == duplicate_shared) {
-        std::string title = add_as_child ? _("New Child Node Properties") : _("New Node Properties");
         CtTreeIter currTreeIter = _pCtMainWin->curr_tree_iter();
         nodeData.syntax = currTreeIter ? currTreeIter.get_node_syntax_highlighting() : CtConst::RICH_TEXT_ID;
-        if (not CtDialogs::node_prop_dialog(title, _pCtMainWin, nodeData, _pCtMainWin->get_tree_store().get_used_tags())) {
-            return;
-        }
+        // explorer-style: no properties dialog, create right away with a default
+        // name and let the user rename it inline on the tree (set_cursor below)
+        nodeData.name = add_as_child ? "新子节点" : "新节点";
     }
     else {
         pWinToCopyFrom->get_tree_store().get_node_data(*pCtTreeIterFrom, nodeData, true/*loadTextBuffer*/);
@@ -295,7 +294,14 @@ void CtActions::_node_add(const CtDuplicateShared duplicate_shared,
             }
         }
     }
-    (void)_node_add_with_data(_pCtMainWin->curr_tree_iter(), nodeData, add_as_child, node_state);
+    Gtk::TreeModel::iterator newIter = _node_add_with_data(_pCtMainWin->curr_tree_iter(), nodeData, add_as_child, node_state);
+    if (newIter) {
+        // jump straight into inline rename on the new row, explorer-style
+        Gtk::TreeView& treeView = _pCtMainWin->get_tree_view();
+        if (Gtk::TreeViewColumn* pCol = treeView.get_column(CtTreeView::TITLE_COL_NUM)) {
+            treeView.set_cursor(treeView.get_model()->get_path(newIter), *pCol, true);
+        }
+    }
 }
 
 Gtk::TreeModel::iterator CtActions::_node_add_with_data(Gtk::TreeModel::iterator curr_iter,
