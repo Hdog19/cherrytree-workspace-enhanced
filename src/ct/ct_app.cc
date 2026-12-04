@@ -237,6 +237,7 @@ void CtApp::_on_startup()
     gtk_source_style_scheme_manager_append_search_path(pGtkSourceStyleSchemeManager, ctStylesData.c_str());
     fs::path ctStylesConfig = fs::get_cherrytree_config_styles_dirpath();
     gtk_source_style_scheme_manager_append_search_path(pGtkSourceStyleSchemeManager, ctStylesConfig.c_str());
+    gtk_source_style_scheme_manager_force_rescan(pGtkSourceStyleSchemeManager);
 
     _rCssProvider = Gtk::CssProvider::create();
 

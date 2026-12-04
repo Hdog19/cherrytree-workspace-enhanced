@@ -902,63 +902,59 @@ void CtMainWin::update_theme()
         // no effect on it, so every widget node is styled explicitly. Appended LAST so
         // it also wins over the user tree colors written into css_str above.
         css_str += R"css(
-            window, .background { background-color: #1e1f26; color: #d8dae0; }
-            menubar { background-color: #25262e; color: #d8dae0; border: none; }
-            headerbar, .titlebar, window.csd headerbar {
-                background-color: #1e1f26; color: #d8dae0; border: none; box-shadow: none;
+            /* one flat layer: every region shares the exact same background */
+            window, .background, dialog, .dialog, menu, tooltip, .tooltip,
+            headerbar, .titlebar, window.csd headerbar,
+            menubar, toolbar, .toolbar, notebook, notebook > header, notebook tab,
+            treeview.view, treeview, .ct-tree-panel, .ct-tree-scroll-panel, .ct-header-panel,
+            statusbar, .ct-status-bar, infobar, scrolledwindow, viewport, frame, paned,
+            box, grid, entry, spinbutton, .entry, .ct-view-panel, textview {
+                background-color: #1e1e1e; color: #cccccc; background-image: none;
             }
-            headerbar button.titlebutton, .titlebar button.titlebutton {
-                background-color: transparent; color: #d8dae0; border: none;
-            }
-            menubar > menuitem { color: #d8dae0; padding: 2px 6px; }
-            menubar > menuitem:hover { background-color: #343641; color: #ffffff; }
-            menu { background-color: #25262e; color: #d8dae0; border: 1px solid #3a3c46; border-radius: 8px; padding: 4px; }
-            menu > menuitem { color: #d8dae0; }
-            menu > menuitem:hover { background-color: #3a6fd8; color: #ffffff; }
-            separator, menu separator { background-color: #3a3c46; }
-            toolbar, .toolbar { background-color: #25262e; background-image: none; border: none; box-shadow: none; }
-            toolbar image { opacity: 0.78; -gtk-icon-transform: scale(0.65); }
-            button, toolbar button { background-image: none; background-color: transparent; color: #d8dae0; border: 1px solid transparent; border-radius: 6px; }
-            button:hover, toolbar button:hover { background-color: #343641; }
-            button:active, button:checked, toolbar button:checked { background-color: #3d4050; }
-            entry, spinbutton, .entry { background-color: #1a1b21; color: #d8dae0; border: 1px solid #3a3c46; border-radius: 6px; }
+            textview border { background-color: transparent; border: none; }
+            headerbar, .titlebar { box-shadow: none; }
+            /* hairline dividers between regions */
+            menubar { border-bottom: 1px solid #4a4a4a; }
+            toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; }
+            statusbar, .ct-status-bar { border-top: 1px solid #4a4a4a; }
+            notebook > header { border-bottom: 1px solid #4a4a4a; }
+            treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #4a4a4a; }
+            frame > border { border: 1px solid #4a4a4a; }
+            paned > separator, paned separator { background-color: #4a4a4a; min-width: 1px; min-height: 1px; }
+            separator, menu separator { background-color: #4a4a4a; }
+            scrolledwindow, viewport, frame, textview, .ct-view-panel { border: none; }
+            toolbar button { box-shadow: none; }
+            toolbar separator { background-color: #4a4a4a; min-width: 1px; }
+            paned > separator, paned separator { border: none; box-shadow: none; }
+            entry, spinbutton, .entry { border: 1px solid #4a4a4a; border-radius: 2px; }
+            /* two-level text contrast: main text bright, secondary text grey */
+            label, menubar > menuitem, menu > menuitem, button, toolbar button,
+            checkbutton, radiobutton, switch, combobox { color: #cccccc; }
+            .dim-label, statusbar, .ct-status-bar, notebook tab,
+            treeview header, treeview header button, .ct-header-panel,
+            infobar, toolbar label { color: #858585; }
+            notebook tab:checked { color: #cccccc; border-top: 1px solid #4c8bf5; }
+            /* subtle interactions, no loud color blocks */
+            menubar > menuitem { padding: 2px 6px; }
+            menubar > menuitem:hover, menu > menuitem:hover { background-color: #2a2d2e; color: #cccccc; }
+            menu { border: 1px solid #4a4a4a; border-radius: 4px; padding: 4px; }
+            tooltip, .tooltip { border: 1px solid #4a4a4a; border-radius: 4px; }
+            button, toolbar button { background-image: none; background-color: transparent; border: 1px solid transparent; border-radius: 3px; }
+            button:hover, toolbar button:hover { background-color: #2a2d2e; }
+            button:active, button:checked, toolbar button:checked { background-color: #33373a; }
             entry:focus, button:focus { border-color: #4c8bf5; }
-            selection { background-color: #3a6fd8; color: #ffffff; }
-            treeview.view, treeview, .ct-tree-panel, .ct-tree-scroll-panel, .ct-header-panel {
-                background-color: #25262e; color: #d8dae0; border: none;
-            }
-            treeview.view:selected, treeview:selected, .ct-tree-panel:selected {
-                background-color: #3a6fd8; color: #ffffff;
-            }
-            treeview.view:hover { background-color: #2f313c; }
-            treeview header, treeview header button, .ct-header-panel button {
-                background-color: #25262e; color: #8b8f9a; border: none;
-            }
-            scrolledwindow, viewport, frame, paned, notebook, box, grid { background-color: transparent; }
-            frame > border { border: 1px solid #3a3c46; }
-            paned > separator { background-color: #3a3c46; }
-            paned, paned separator, window separator, separator {
-                background-color: #3a3c46; border: none;
-            }
-            paned separator { min-width: 2px; min-height: 2px; }
-            notebook > header { background-color: #25262e; border: none; }
-            notebook tab { background-color: #25262e; color: #8b8f9a; border-radius: 6px 6px 0 0; border: none; }
-            notebook tab:checked { background-color: #1e1f26; color: #d8dae0; }
+            selection { background-color: #264f78; color: #ffffff; }
+            treeview.view:selected, treeview:selected, .ct-tree-panel:selected { background-color: #264f78; color: #ffffff; }
+            treeview.view:hover { background-color: #2a2d2e; }
+            toolbar image { opacity: 0.78; -gtk-icon-transform: scale(0.65); }
             scrollbar { background-color: transparent; border: none; }
             scrollbar trough { background-color: transparent; }
-            scrollbar slider { background-color: #4a4d5a; border-radius: 8px; min-width: 8px; min-height: 8px; }
-            scrollbar slider:hover { background-color: #5c6070; }
-            label { color: #d8dae0; }
-            .dim-label { color: #8b8f9a; }
-            statusbar, .ct-status-bar { background-color: #25262e; color: #8b8f9a; }
-            tooltip, .tooltip { background-color: #25262e; color: #d8dae0; border: 1px solid #3a3c46; border-radius: 8px; }
-            dialog, .dialog { background-color: #1e1f26; color: #d8dae0; }
-            dialog button, .dialog button { background-color: #343641; color: #d8dae0; border-radius: 6px; }
-            checkbutton, radiobutton, switch, combobox { color: #d8dae0; }
-            combobox window, combobox menu { background-color: #25262e; color: #d8dae0; }
-            progressbar trough, scale trough { background-color: #3a3c46; }
+            scrollbar slider { background-color: #424242; border-radius: 0px; min-width: 8px; min-height: 8px; }
+            scrollbar slider:hover { background-color: #5a5a5a; }
+            dialog button, .dialog button { background-color: #2a2d2e; color: #cccccc; border-radius: 3px; }
+            progressbar trough, scale trough { background-color: #4a4a4a; }
             progressbar progress { background-color: #4c8bf5; }
-            infobar { background-color: #25262e; color: #d8dae0; border: none; }
+            combobox window, combobox menu { background-color: #1e1e1e; color: #cccccc; }
         )css";
         // the win32 built-in theme uses a tiny default font; apply an adjustable size
         // to every text-bearing node (the editor panels only carry font-family above)

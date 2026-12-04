@@ -893,10 +893,8 @@ void CtConfig::_populate_data_from_keyfile()
 void CtConfig::_ensure_user_styles_exist()
 {
     for (unsigned n = 1; n <= CtConst::NUM_USER_STYLES; ++n) {
-        const fs::path userStyleFilepath = fs::get_cherrytree_config_user_style_filepath(n);
-        if (not fs::is_regular_file(userStyleFilepath)) {
-            update_user_style(n);
-        }
+        // the generated palette depends on uiDarkMode, so always refresh at start
+        update_user_style(n);
     }
 }
 
@@ -909,8 +907,7 @@ void CtConfig::update_user_style(const unsigned num)
 {
     const fs::path userStyleTemplateFilepath = fs::get_cherrytree_datadir() / "data" / CtConfig::UserStyleTemplate;
     if (not fs::is_regular_file(userStyleTemplateFilepath)) {
-        spdlog::warn("Unexp missing {}", userStyleTemplateFilepath.c_str());
-        return;
+        spdlog::debug("user style template missing, using built-in one");
     }
     const fs::path userStyleDirpath = fs::get_cherrytree_config_styles_dirpath();
     if (not fs::is_directory(userStyleDirpath)) {
@@ -919,17 +916,48 @@ void CtConfig::update_user_style(const unsigned num)
             return;
         }
     }
-    std::string userStyleText = Glib::file_get_contents(userStyleTemplateFilepath.string());
+    std::string userStyleText;
+    if (fs::is_regular_file(userStyleTemplateFilepath)) {
+        userStyleText = Glib::file_get_contents(userStyleTemplateFilepath.string());
+    }
+    else {
+        // portable builds may ship without the data/ template; keep a copy here
+        userStyleText = R"xml(
+<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme id="_userStyleId_" _name="User Style" version="1.0">
+  <author>Current User</author>
+  <_description>User Defined Style</_description>
+  <style name="text"                foreground="_userStyleTextFg_" background="_userStyleTextBg_"/>
+  <style name="selection"           foreground="_userStyleSelectionFg_" background="_userStyleSelectionBg_"/>
+  <style name="cursor"              foreground="_userStyleCursor_"/>
+  <style name="current-line"        background="_userStyleCurrentLineBg_"/>
+  <style name="current-line-number" background="_userStyleCurrentLineBg_"/>
+  <style name="line-numbers"        foreground="_userStyleLineNumbersFg_" background="_userStyleLineNumbersBg_"/>
+</style-scheme>
+)xml";
+    }
     const unsigned i = num-1;
+    // Flat dark UI: keep the saved user colors but generate the scheme with one
+    // unified palette so the editor, gutter, selection and current line match the
+    // rest of the window (CSS alone cannot fully control GtkSourceView gutters).
+    const bool flatDark = uiDarkMode;
+    const std::string textFg  = flatDark ? "#cccccc" : userStyleTextFg[i];
+    const std::string textBg  = flatDark ? "#1e1e1e" : userStyleTextBg[i];
+    const std::string selFg   = flatDark ? "#ffffff" : userStyleSelectionFg[i];
+    const std::string selBg   = flatDark ? "#264f78" : userStyleSelectionBg[i];
+    const std::string cursor  = flatDark ? "#cccccc" : userStyleCursor[i];
+    const std::string curLine = flatDark ? "#252525" : userStyleCurrentLineBg[i];
+    const std::string lnFg    = flatDark ? "#6e7681" : userStyleLineNumbersFg[i];
+    const std::string lnBg    = flatDark ? "#1e1e1e" : userStyleLineNumbersBg[i];
     userStyleText = str::replace(userStyleText, "_userStyleId_", CtConfig::get_user_style_id(num));
-    userStyleText = str::replace(userStyleText, "_userStyleTextFg_", userStyleTextFg[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleTextBg_", userStyleTextBg[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleSelectionFg_", userStyleSelectionFg[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleSelectionBg_", userStyleSelectionBg[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleCursor_", userStyleCursor[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleCurrentLineBg_", userStyleCurrentLineBg[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleLineNumbersFg_", userStyleLineNumbersFg[i]);
-    userStyleText = str::replace(userStyleText, "_userStyleLineNumbersBg_", userStyleLineNumbersBg[i]);
+    userStyleText = str::replace(userStyleText, "_userStyleTextFg_", textFg);
+    userStyleText = str::replace(userStyleText, "_userStyleTextBg_", textBg);
+    userStyleText = str::replace(userStyleText, "_userStyleSelectionFg_", selFg);
+    userStyleText = str::replace(userStyleText, "_userStyleSelectionBg_", selBg);
+    userStyleText = str::replace(userStyleText, "_userStyleCursor_", cursor);
+    userStyleText = str::replace(userStyleText, "_userStyleCurrentLineBg_", curLine);
+    userStyleText = str::replace(userStyleText, "_userStyleLineNumbersFg_", lnFg);
+    userStyleText = str::replace(userStyleText, "_userStyleLineNumbersBg_", lnBg);
     const fs::path userStyleFilepath = fs::get_cherrytree_config_user_style_filepath(num);
     Glib::file_set_contents(userStyleFilepath.string(), userStyleText);
 }
