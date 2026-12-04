@@ -51,7 +51,7 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
 
     // filename search box (Enter to search across all mounted folders)
     _searchEntry.set_placeholder_text("搜索文件名，回车执行...");
-    pack_start(_searchEntry, Gtk::PACK_SHRINK);
+
     _searchEntry.signal_activate().connect(sigc::mem_fun(*this, &CtProjectPanel::_on_search_entry_activate));
     _searchEntry.signal_icon_press().connect(
         [this](Gtk::EntryIconPosition, const GdkEventButton*) { _exit_search_mode(); });
@@ -154,6 +154,8 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
     pScrolledWindow->add(_treeView);
 #endif
     pack_start(*pScrolledWindow, Gtk::PACK_EXPAND_WIDGET);
+    // search box sits at the bottom of the panel, under the file tree
+    pack_start(_searchEntry, Gtk::PACK_SHRINK);
 
     hide();
 }

@@ -239,6 +239,12 @@ CtMainWin::CtMainWin(bool                            no_gui,
         _hPaned.pack2(_vPanedRight, Gtk::EXPAND);
     }
     _vPaned.pack1(_hPaned, Gtk::EXPAND);
+    // the win32 theme turns on the fat touch-friendly paned handle by default;
+    // keep all dividers as slim hairlines (GTK3 only, GTK4 has no such property)
+    _vPanedLeft.set_wide_handle(false);
+    _vPanedRight.set_wide_handle(false);
+    _hPaned.set_wide_handle(false);
+    _vPaned.set_wide_handle(false);
     // upper/lower split (50/50) on the first real allocation: map/idle can fire
     // before the window is actually laid out, which used to collapse the upper half
     _vPanedLeft.signal_size_allocate().connect([this](Gtk::Allocation& alloc) {
@@ -982,7 +988,10 @@ void CtMainWin::update_theme()
             notebook > header { border-bottom: 1px solid #b8bec7; }
             treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #b8bec7; }
             frame > border { border: 1px solid #b8bec7; }
-            paned > separator, paned separator { background-color: #b8bec7; min-width: 1px; min-height: 1px; border: none; box-shadow: none; }
+            paned > separator, paned.wide > separator, paned.vertical > separator, paned.horizontal > separator {
+                min-width: 3px; min-height: 3px; padding: 0; margin: 0; border: none; box-shadow: none;
+                background-color: #b8bec7; background-image: none; -gtk-icon-source: none;
+            }
             separator, menu separator { background-color: #b8bec7; }
             scrolledwindow, viewport, frame, textview, .ct-view-panel { border: none; }
             entry, spinbutton, .entry { border: 1px solid #b8bec7; border-radius: 2px; }
