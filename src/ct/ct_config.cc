@@ -446,6 +446,7 @@ void CtConfig::_populate_keyfile_from_data()
     _uKeyFile->set_boolean(_currentGroup, "systray", systrayOn);
     _uKeyFile->set_boolean(_currentGroup, "ui_dark_mode", uiDarkMode);
     _uKeyFile->set_boolean(_currentGroup, "ui_acrylic_glass", uiAcrylicGlass);
+    _uKeyFile->set_integer(_currentGroup, "ui_font_size", uiFontSize);
     _uKeyFile->set_boolean(_currentGroup, "start_on_systray", startOnSystray);
     _uKeyFile->set_boolean(_currentGroup, "autosave_on", autosaveOn);
     _uKeyFile->set_integer(_currentGroup, "autosave_val", autosaveMinutes);
@@ -838,6 +839,7 @@ void CtConfig::_populate_data_from_keyfile()
     _populate_bool_from_keyfile("systray", &systrayOn);
     _populate_bool_from_keyfile("ui_dark_mode", &uiDarkMode);
     _populate_bool_from_keyfile("ui_acrylic_glass", &uiAcrylicGlass);
+    _populate_int_from_keyfile("ui_font_size", &uiFontSize);
     _populate_bool_from_keyfile("start_on_systray", &startOnSystray);
     if (savedFromPyGtk) {
         // if coming from pygtk2 version that supports appindicator which we currently do not, must re-enable

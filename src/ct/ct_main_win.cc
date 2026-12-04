@@ -917,7 +917,7 @@ void CtMainWin::update_theme()
             menu > menuitem:hover { background-color: #3a6fd8; color: #ffffff; }
             separator, menu separator { background-color: #3a3c46; }
             toolbar, .toolbar { background-color: #25262e; background-image: none; border: none; box-shadow: none; }
-            toolbar image { opacity: 0.78; }
+            toolbar image { opacity: 0.78; -gtk-icon-transform: scale(0.65); }
             button, toolbar button { background-image: none; background-color: transparent; color: #d8dae0; border: 1px solid transparent; border-radius: 6px; }
             button:hover, toolbar button:hover { background-color: #343641; }
             button:active, button:checked, toolbar button:checked { background-color: #3d4050; }
@@ -937,6 +937,10 @@ void CtMainWin::update_theme()
             scrolledwindow, viewport, frame, paned, notebook, box, grid { background-color: transparent; }
             frame > border { border: 1px solid #3a3c46; }
             paned > separator { background-color: #3a3c46; }
+            paned, paned separator, window separator, separator {
+                background-color: #3a3c46; border: none;
+            }
+            paned separator { min-width: 2px; min-height: 2px; }
             notebook > header { background-color: #25262e; border: none; }
             notebook tab { background-color: #25262e; color: #8b8f9a; border-radius: 6px 6px 0 0; border: none; }
             notebook tab:checked { background-color: #1e1f26; color: #d8dae0; }
@@ -956,6 +960,12 @@ void CtMainWin::update_theme()
             progressbar progress { background-color: #4c8bf5; }
             infobar { background-color: #25262e; color: #d8dae0; border: none; }
         )css";
+        // the win32 built-in theme uses a tiny default font; apply an adjustable size
+        // to every text-bearing node (the editor panels only carry font-family above)
+        css_str += fmt::format(
+            " window, menubar, menubar > menuitem, menu > menuitem, label, treeview.view, .ct-tree-panel, "
+            " button, toolbar, entry, statusbar, checkbutton, combobox, notebook tab, dialog, .ct-view-panel "
+            " {{ font-size: {}px; }} ", get_ct_config()->uiFontSize);
     }
     //printf("css_str_len=%zu\n", css_str.size());
 

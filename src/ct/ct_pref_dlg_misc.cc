@@ -111,6 +111,10 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     auto checkbutton_debug_log = Gtk::manage(new Gtk::CheckButton{_("Enable Debug Log")});
     auto checkbutton_dark_ui = Gtk::manage(new Gtk::CheckButton{_("Modern Dark Interface")});
     auto checkbutton_acrylic = Gtk::manage(new Gtk::CheckButton{_("Acrylic Blur Backdrop (experimental, Windows)")});
+    auto hbox_ui_font = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL, 4/*spacing*/});
+    auto label_ui_font = Gtk::manage(new Gtk::Label{_("UI Font Size (px)")});
+    Glib::RefPtr<Gtk::Adjustment> adjustment_ui_font = Gtk::Adjustment::create(_pConfig->uiFontSize, 9, 24, 1);
+    auto spinbutton_ui_font = Gtk::manage(new Gtk::SpinButton(adjustment_ui_font));
 #if GTKMM_MAJOR_VERSION < 4
     auto file_chooser_button_debug_log_dir = Gtk::manage(new Gtk::FileChooserButton{_("Debug Log Directory"),
                                                                                     Gtk::FileChooserAction::FILE_CHOOSER_ACTION_SELECT_FOLDER});
@@ -147,6 +151,9 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     vbox_misc_misc->pack_start(*checkbutton_start_dialog, false, false);
     vbox_misc_misc->pack_start(*checkbutton_dark_ui, false, false);
     vbox_misc_misc->pack_start(*checkbutton_acrylic, false, false);
+    hbox_ui_font->pack_start(*label_ui_font, false, false);
+    hbox_ui_font->pack_start(*spinbutton_ui_font, false, false);
+    vbox_misc_misc->pack_start(*hbox_ui_font, false, false);
     vbox_misc_misc->pack_start(*checkbutton_mod_time_sentinel, false, false);
     vbox_misc_misc->pack_start(*hbox_debug_log, false, false);
 #else
@@ -155,6 +162,9 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     vbox_misc_misc->append(*checkbutton_newer_version);
     vbox_misc_misc->append(*checkbutton_reload_doc_last);
     vbox_misc_misc->append(*checkbutton_mod_time_sentinel);
+    hbox_ui_font->append(*label_ui_font);
+    hbox_ui_font->append(*spinbutton_ui_font);
+    vbox_misc_misc->append(*hbox_ui_font);
     vbox_misc_misc->append(*hbox_debug_log);
 #endif
 
@@ -326,6 +336,10 @@ Gtk::Widget* CtPrefDlg::build_tab_misc()
     checkbutton_acrylic->signal_toggled().connect([this, pCb = checkbutton_acrylic](){
         _pConfig->uiAcrylicGlass = pCb->get_active();
         _pCtMainWin->apply_acrylic(pCb->get_active());
+    });
+    spinbutton_ui_font->signal_value_changed().connect([this, pSpin = spinbutton_ui_font](){
+        _pConfig->uiFontSize = pSpin->get_value_as_int();
+        _pCtMainWin->update_theme();
     });
     checkbutton_backup_before_saving->signal_toggled().connect([this,
                                                                 pCheckbutton_backup_before_saving=checkbutton_backup_before_saving,

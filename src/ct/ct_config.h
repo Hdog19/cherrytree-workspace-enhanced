@@ -264,6 +264,7 @@ public:
     bool                                        systrayOn{false};
     bool                                        uiDarkMode{true}; // modern dark flat interface
     bool                                        uiAcrylicGlass{false}; // experimental acrylic/blur backdrop on Windows
+    int                                         uiFontSize{14}; // global UI font size in px (9..24, adjustable in preferences)
     bool                                        startOnSystray{false};
     bool                                        autosaveOn{true};
     int                                         autosaveMinutes{1};

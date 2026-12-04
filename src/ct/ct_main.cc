@@ -67,10 +67,20 @@ int main(int argc, char *argv[])
     // (96dpi=1x, 144dpi and above=2x, 216dpi and above=3x). A GDK_SCALE exported by
     // the user always wins over this autodetection.
     if (Glib::getenv("GDK_SCALE").empty()) {
-        HDC hdc = GetDC(nullptr);
-        const int dpi = hdc ? GetDeviceCaps(hdc, LOGPIXELSX) : 96;
-        if (hdc) {
-            ReleaseDC(nullptr, hdc);
+        // GetDeviceCaps reports 96 dpi for a DPI-unaware process; GetDpiForSystem
+        // returns the real system dpi regardless of this process awareness.
+        using pfnGetDpiForSystem = UINT(WINAPI*)();
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        const pfnGetDpiForSystem getDpiForSystem = user32
+            ? reinterpret_cast<pfnGetDpiForSystem>(reinterpret_cast<void*>(GetProcAddress(user32, "GetDpiForSystem")))
+            : nullptr;
+        UINT dpi = getDpiForSystem ? getDpiForSystem() : 0;
+        if (not dpi) { // fallback for Windows 8.1 and older
+            HDC hdc = GetDC(nullptr);
+            dpi = hdc ? GetDeviceCaps(hdc, LOGPIXELSX) : 96;
+            if (hdc) {
+                ReleaseDC(nullptr, hdc);
+            }
         }
         const int scale = dpi >= 216 ? 3 : (dpi >= 144 ? 2 : 1);
         if (scale > 1) {
