@@ -956,13 +956,64 @@ void CtMainWin::update_theme()
             progressbar progress { background-color: #4c8bf5; }
             combobox window, combobox menu { background-color: #1e1e1e; color: #cccccc; }
         )css";
-        // the win32 built-in theme uses a tiny default font; apply an adjustable size
-        // to every text-bearing node (the editor panels only carry font-family above)
-        css_str += fmt::format(
-            " window, menubar, menubar > menuitem, menu > menuitem, label, treeview.view, .ct-tree-panel, "
-            " button, toolbar, entry, statusbar, checkbutton, combobox, notebook tab, dialog, .ct-view-panel "
-            " {{ font-size: {}px; }} ", get_ct_config()->uiFontSize);
     }
+    else {
+        // Unified flat light theme, same one-layer + hairline structure as dark mode.
+        css_str += R"css(
+            window, .background, dialog, .dialog, menu, tooltip, .tooltip,
+            headerbar, .titlebar, window.csd headerbar,
+            menubar, toolbar, .toolbar, notebook, notebook > header, notebook tab,
+            treeview.view, treeview, .ct-tree-panel, .ct-tree-scroll-panel, .ct-header-panel,
+            statusbar, .ct-status-bar, infobar, scrolledwindow, viewport, frame, paned,
+            box, grid, entry, spinbutton, .entry, .ct-view-panel, textview {
+                background-color: #f5f5f5; color: #24292e; background-image: none;
+            }
+            textview border { background-color: transparent; border: none; }
+            headerbar, .titlebar { box-shadow: none; }
+            menubar { border-bottom: 1px solid #d0d0d0; }
+            toolbar, .toolbar { border-bottom: 1px solid #d0d0d0; }
+            statusbar, .ct-status-bar { border-top: 1px solid #d0d0d0; }
+            notebook > header { border-bottom: 1px solid #d0d0d0; }
+            treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #d0d0d0; }
+            frame > border { border: 1px solid #d0d0d0; }
+            paned > separator, paned separator { background-color: #d0d0d0; min-width: 1px; min-height: 1px; border: none; box-shadow: none; }
+            separator, menu separator { background-color: #d0d0d0; }
+            scrolledwindow, viewport, frame, textview, .ct-view-panel { border: none; }
+            entry, spinbutton, .entry { border: 1px solid #d0d0d0; border-radius: 2px; }
+            label, menubar > menuitem, menu > menuitem, button, toolbar button,
+            checkbutton, radiobutton, switch, combobox { color: #24292e; }
+            .dim-label, statusbar, .ct-status-bar, notebook tab,
+            treeview header, treeview header button, .ct-header-panel,
+            infobar, toolbar label { color: #6a737d; }
+            notebook tab:checked { color: #24292e; border-top: 1px solid #0064c8; }
+            menubar > menuitem { padding: 2px 6px; }
+            menubar > menuitem:hover, menu > menuitem:hover { background-color: #e2e6ea; color: #1a1f24; }
+            menu { border: 1px solid #d0d0d0; border-radius: 4px; padding: 4px; }
+            tooltip, .tooltip { border: 1px solid #d0d0d0; border-radius: 4px; }
+            button, toolbar button { background-image: none; background-color: transparent; border: 1px solid transparent; border-radius: 3px; }
+            button:hover, toolbar button:hover { background-color: #e2e6ea; }
+            button:active, button:checked, toolbar button:checked { background-color: #d5dbe1; }
+            entry:focus, button:focus { border-color: #0064c8; }
+            selection { background-color: #0064c8; color: #ffffff; }
+            treeview.view:selected, treeview:selected, .ct-tree-panel:selected { background-color: #cfe3f7; color: #1a1f24; }
+            treeview.view:hover { background-color: #e2e6ea; }
+            toolbar image { opacity: 0.85; -gtk-icon-transform: scale(0.65); }
+            scrollbar { background-color: transparent; border: none; }
+            scrollbar trough { background-color: transparent; }
+            scrollbar slider { background-color: #c1c1c1; border-radius: 0px; min-width: 8px; min-height: 8px; }
+            scrollbar slider:hover { background-color: #a8a8a8; }
+            dialog button, .dialog button { background-color: #e2e6ea; color: #24292e; border-radius: 3px; }
+            progressbar trough, scale trough { background-color: #d0d0d0; }
+            progressbar progress { background-color: #0064c8; }
+            combobox window, combobox menu { background-color: #f5f5f5; color: #24292e; }
+        )css";
+    }
+    // the win32 built-in theme uses a tiny default font; apply an adjustable size
+    // to every text-bearing node (the editor panels only carry font-family above)
+    css_str += fmt::format(
+        " window, menubar, menubar > menuitem, menu > menuitem, label, treeview.view, .ct-tree-panel, "
+        " button, toolbar, entry, statusbar, checkbutton, combobox, notebook tab, dialog, .ct-view-panel "
+        " {{ font-size: {}px; }} ", get_ct_config()->uiFontSize);
     //printf("css_str_len=%zu\n", css_str.size());
 
     if (_css_provider_theme) {
