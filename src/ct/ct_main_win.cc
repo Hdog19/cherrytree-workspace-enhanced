@@ -278,7 +278,6 @@ CtMainWin::CtMainWin(bool                            no_gui,
             _syncingPaned = false;
         }
     });
-    _hPaned.property_wide_handle() = true;
     update_project_panel();
 #if GTKMM_MAJOR_VERSION >= 4
     init_app_actions_gtk4();
@@ -1021,6 +1020,9 @@ void CtMainWin::update_theme()
             progressbar trough, scale trough { background-color: #b8bec7; }
             progressbar progress { background-color: #0064c8; }
             combobox window, combobox menu { background-color: #e9ebee; color: #1f2328; }
+            .ct-project-panel-header-bar { border-bottom: 1px solid #b8bec7; padding: 2px 4px; }
+            .ct-project-panel-header { font-weight: 600; color: #57606a; }
+            .ct-project-search { border-top: 1px solid #b8bec7; border-radius: 0; padding: 4px 6px; }
         )css";
     }
     // the win32 built-in theme uses a tiny default font; apply an adjustable size

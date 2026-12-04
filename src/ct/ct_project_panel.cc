@@ -29,6 +29,7 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
 
     // header row with quick action buttons (explorer-like tree maintenance)
     Gtk::Box* pHeaderBox = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL, 2});
+    pHeaderBox->get_style_context()->add_class("ct-project-panel-header-bar");
     _headerLabel.set_text("工作空间");
     _headerLabel.set_xalign(0.02f);
     _headerLabel.get_style_context()->add_class("ct-project-panel-header");
@@ -51,6 +52,7 @@ CtProjectPanel::CtProjectPanel(CtMainWin* pCtMainWin)
 
     // filename search box (Enter to search across all mounted folders)
     _searchEntry.set_placeholder_text("搜索文件名，回车执行...");
+    _searchEntry.get_style_context()->add_class("ct-project-search");
 
     _searchEntry.signal_activate().connect(sigc::mem_fun(*this, &CtProjectPanel::_on_search_entry_activate));
     _searchEntry.signal_icon_press().connect(
