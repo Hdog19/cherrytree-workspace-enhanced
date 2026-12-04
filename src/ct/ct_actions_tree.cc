@@ -693,6 +693,8 @@ void CtActions::node_delete()
     _pCtMainWin->update_window_save_needed(CtSaveNeededUpdType::ndel);
 
     Gtk::TreeModel::iterator erase_iter = _pCtMainWin->curr_tree_iter();
+    // mirror link: drop the workspace folder matched by name (while the node still exists)
+    _pCtMainWin->mirror_delete_folder_for_node(_pCtMainWin->curr_tree_iter());
 
     if (new_iter) {
         _pCtMainWin->get_tree_view().set_cursor_safe(new_iter);

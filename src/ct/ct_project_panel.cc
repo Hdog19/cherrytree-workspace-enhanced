@@ -228,6 +228,9 @@ void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
             }
             std::vector<gint64> shortcuts;
             for (const Glib::ustring& s : kf.get_string_list("Workspace", "noteShortcuts")) {
+                if (s.empty()) {
+                    continue; // empty list / trailing separator
+                }
                 shortcuts.push_back(std::stoll(s.raw()));
             }
             if (kf.has_group("EntryOrder")) {

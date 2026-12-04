@@ -1598,12 +1598,32 @@ void CtMainWin::update_project_panel()
     }
     // workspace is bound to the opened document: each doc has its own <doc>.ctws sidecar
     const std::string docPath = _uCtStorage ? _uCtStorage->get_file_path().string() : std::string{};
+    // attach_to_doc -> set_workspace -> _refresh_ui() may show() the panel itself,
+    // so capture the old visibility BEFORE it runs
+    const bool wasVisible = _uCtProjectPanel->get_visible();
     _uCtProjectPanel->attach_to_doc(docPath);
     const bool hasContent = not (_uCtProjectPanel->get_mounts().empty() and _uCtProjectPanel->get_note_shortcuts().empty());
-    _uCtProjectPanel->set_visible(hasContent and _pCtConfig->rightSidebarVisible);
+    const bool showWorkspace = hasContent and _pCtConfig->rightSidebarVisible;
+    const bool becameVisible = showWorkspace and not wasVisible;
+    _uCtProjectPanel->set_visible(showWorkspace);
     // hide the whole lower row when there is no workspace to browse:
     // both columns then give all their height to the upper quadrants
-    _uCtWorkspaceBrowser->set_visible(hasContent and _pCtConfig->rightSidebarVisible);
+    _uCtWorkspaceBrowser->set_visible(showWorkspace);
+    if (becameVisible) {
+        // the lower row was collapsed while hidden; give it back half the height
+        Glib::signal_idle().connect([this]() -> bool {
+#if GTKMM_MAJOR_VERSION >= 4
+            const int h = _vPanedLeft.get_height();
+#else
+            const int h = _vPanedLeft.get_allocated_height();
+#endif
+            if (h > 100) {
+                _vPanedLeft.set_position(h / 2);
+                _vPanedRight.set_position(h / 2);
+            }
+            return false;
+        });
+    }
 }
 
 void CtMainWin::show_workspace_entry(const std::string& path, bool isDir)
@@ -1898,6 +1918,36 @@ void CtMainWin::_mirror_reveal_folder()
     _mirrorBusy = false;
 }
 
+void CtMainWin::mirror_delete_folder_for_node(Gtk::TreeModel::iterator nodeIter)
+{
+    if (not nodeIter or _uCtProjectPanel->get_mounts().empty()) {
+        return;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_name_chain_of(nodeIter);
+    if (chain.empty()) {
+        return;
+    }
+    std::string fsPath = _mirror_mount_root();
+    for (const Glib::ustring& name : chain) {
+        fsPath = Glib::build_filename(fsPath, name);
+    }
+    const fs::path folderPath{fsPath};
+    try {
+        if (not fs::is_directory(folderPath)) {
+            return; // nothing mirrored on disk (or it is a plain file): do not touch it
+        }
+        _mirrorBusy = true;
+        fs::remove_all(folderPath);
+        spdlog::debug("mirror deleted folder {}", fsPath);
+        // rebuild the panel tree; keep _mirrorBusy on so the rebuild does not
+        // bounce the notebook cursor around via selection signals
+        _uCtProjectPanel->refresh();
+    }
+    catch (const std::exception& e) {
+        spdlog::warn("mirror delete failed for {}: {}", fsPath, e.what());
+    }
+    _mirrorBusy = false;
+}
 void CtMainWin::_mirror_on_folder_selected(const std::string& fsPath)
 {
     if (_mirrorBusy) {

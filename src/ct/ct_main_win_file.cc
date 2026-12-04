@@ -248,6 +248,9 @@ bool CtMainWin::file_open(const fs::path& filepath,
     }
 
     _uCtStorage.reset(new_storage);
+    // the workspace is bound to the opened document (<doc>.ctws sidecar):
+    // earlier calls happened before the storage existed, so refresh it here
+    update_project_panel();
 
     window_title_update(false/*saveNeeded*/);
     menu_set_bookmark_menu_items();

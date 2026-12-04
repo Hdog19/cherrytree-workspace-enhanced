@@ -235,6 +235,7 @@ public:
     void show_hide_tree_view(bool visible)  { _vboxTree.property_visible() = visible; }
     void show_hide_right_sidebar(bool visible);
     void update_project_panel();
+    void mirror_delete_folder_for_node(Gtk::TreeModel::iterator nodeIter); // node deleted -> drop the mirrored folder
     CtProjectPanel* get_project_panel() { return _uCtProjectPanel.get(); }
     CtWorkspaceBrowser* get_workspace_browser() { return _uCtWorkspaceBrowser.get(); }
     // workspace panel -> lower-area browser (the note editor above stays untouched)
