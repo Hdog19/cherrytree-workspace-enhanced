@@ -941,14 +941,14 @@ void CtConfig::update_user_style(const unsigned num)
     // unified palette so the editor, gutter, selection and current line match the
     // rest of the window (CSS alone cannot fully control GtkSourceView gutters).
     const bool flatDark = uiDarkMode;
-    const std::string textFg  = flatDark ? "#cccccc" : "#24292e";
-    const std::string textBg  = flatDark ? "#1e1e1e" : "#f5f5f5";
-    const std::string selFg   = flatDark ? "#ffffff" : "#1a1f24";
-    const std::string selBg   = flatDark ? "#264f78" : "#cfe3f7";
-    const std::string cursor  = flatDark ? "#cccccc" : "#1a1f24";
-    const std::string curLine = flatDark ? "#252525" : "#ebebeb";
-    const std::string lnFg    = flatDark ? "#6e7681" : "#8a9199";
-    const std::string lnBg    = flatDark ? "#1e1e1e" : "#f5f5f5";
+    const std::string textFg  = flatDark ? "#cccccc" : "#cccccc";
+    const std::string textBg  = flatDark ? "#1e1e1e" : "#1e1e1e";
+    const std::string selFg   = flatDark ? "#ffffff" : "#ffffff";
+    const std::string selBg   = flatDark ? "#264f78" : "#264f78";
+    const std::string cursor  = flatDark ? "#cccccc" : "#ffffff";
+    const std::string curLine = flatDark ? "#252525" : "#252525";
+    const std::string lnFg    = flatDark ? "#6e7681" : "#6e7681";
+    const std::string lnBg    = flatDark ? "#1e1e1e" : "#1e1e1e";
     userStyleText = str::replace(userStyleText, "_userStyleId_", CtConfig::get_user_style_id(num));
     userStyleText = str::replace(userStyleText, "_userStyleTextFg_", textFg);
     userStyleText = str::replace(userStyleText, "_userStyleTextBg_", textBg);
