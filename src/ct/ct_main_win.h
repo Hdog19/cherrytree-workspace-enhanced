@@ -236,6 +236,10 @@ public:
     void show_hide_right_sidebar(bool visible);
     void update_project_panel();
     void mirror_delete_folder_for_node(Gtk::TreeModel::iterator nodeIter); // node deleted -> drop the mirrored folder
+    void mirror_rename_folder_for_node(const std::vector<Glib::ustring>& oldChain, const Glib::ustring& newName);
+    void mirror_move_folder_for_node(Gtk::TreeModel::iterator oldIter, Gtk::TreeModel::iterator newIter);
+    std::string mirror_root_for_doc() const { return _mirror_mount_root(); }
+    void mirror_folder_created(const std::string& fsPath) { _mirror_on_folder_created(fsPath); }
     CtProjectPanel* get_project_panel() { return _uCtProjectPanel.get(); }
     CtWorkspaceBrowser* get_workspace_browser() { return _uCtWorkspaceBrowser.get(); }
     // workspace panel -> lower-area browser (the note editor above stays untouched)
@@ -387,17 +391,13 @@ private:
     #endif /* GTKMM_MAJOR_VERSION >= 4 */
     CtMenuAction*                _pSaveMenuAction{nullptr};
     Gtk::Box                     _vboxTree{Gtk::ORIENTATION_VERTICAL};
-    bool                         _lowerAreaPosInit{false};
     Gtk::ScrolledWindow          _scrolledwindowTree;
     Gtk::ScrolledWindow          _scrolledwindowText;
     std::unique_ptr<CtProjectPanel> _uCtProjectPanel;
     std::unique_ptr<CtWorkspaceBrowser> _uCtWorkspaceBrowser;
-    // main layout: 2x2 grid -- left column (note tree / workspace panel) shares one
-    // width, right column (note editor / workspace browser); the two columns'
-    // horizontal split positions are kept in sync so the divider forms a clean cross
-    Gtk::VPaned                  _vPanedLeft;             // note tree (top) / workspace panel (bottom)
-    Gtk::VPaned                  _vPanedRight;            // note editor (top) / workspace browser (bottom)
-    bool                         _syncingPaned{false};
+    // main layout: three columns -- note tree | note editor | file manager.
+    // _hPaned splits tree vs (editor+files), _hPanedFiles splits editor vs files
+    Gtk::Paned                   _hPanedFiles{Gtk::ORIENTATION_HORIZONTAL};
     std::unique_ptr<CtTreeStore> _uCtTreestore;
     std::unique_ptr<CtTreeView>  _uCtTreeview;
     CtTextView                   _ctTextview;

@@ -803,11 +803,13 @@ void CtWorkspaceBrowser::new_folder_in(const std::string& dirPath)
         return;
     }
     std::error_code ec;
-    stdfs::create_directories(stdfs::path{dirPath} / stdfs::path{name.raw()}, ec);
+    const std::string newPath = Glib::build_filename(dirPath, name);
+    stdfs::create_directories(stdfs::path{newPath}, ec);
     if (ec) {
         spdlog::warn("cannot create folder {}: {}", name.raw(), ec.message());
         return;
     }
+    _pCtMainWin->mirror_folder_created(newPath); // folder nesting mirrors the note tree
     _refresh_dir_if_current(dirPath);
 }
 
@@ -877,7 +879,28 @@ void CtWorkspaceBrowser::paste_into(const std::string& destDir)
     }
     spdlog::debug("workspace paste: {} internal / {} clipboard file(s)", _clipPaths.size(), srcPaths.size());
     if (srcPaths.empty()) {
-        CtDialogs::warning_dialog("剪贴板中没有可粘贴的文件。\n可先在文件/文件夹上右键「复制」，或在 Windows 资源管理器中复制文件后再粘贴。", *_pCtMainWin);
+        // no files on the clipboard: an image (screenshot / copied picture)
+        // becomes a new .png file directly in the current node folder
+        Glib::RefPtr<Gdk::Pixbuf> pixbuf = Gtk::Clipboard::get()->wait_for_image();
+        if (pixbuf) {
+            const Glib::DateTime now = Glib::DateTime::create_now_local();
+            const std::string baseName = "截图 " + now.format("%Y-%m-%d %H-%M-%S").raw();
+            std::string fileName = baseName + ".png";
+            int idx = 2;
+            while (Glib::file_test(Glib::build_filename(destDir, fileName), Glib::FILE_TEST_EXISTS)) {
+                fileName = baseName + " (" + std::to_string(idx++) + ").png";
+            }
+            const std::string fullPath = Glib::build_filename(destDir, fileName);
+            try {
+                pixbuf->save(fullPath, "png");
+                _refresh_dir_if_current(destDir);
+            }
+            catch (const std::exception& e) {
+                spdlog::warn("cannot save clipboard image {}: {}", fullPath, e.what());
+            }
+            return;
+        }
+        CtDialogs::warning_dialog("剪贴板中没有可粘贴的文件或图片。\n可复制文件/文件夹、复制图片或截图后直接粘贴。", *_pCtMainWin);
         return;
     }
     const stdfs::path destDirPath{destDir};

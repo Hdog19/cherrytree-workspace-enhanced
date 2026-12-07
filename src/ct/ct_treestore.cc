@@ -348,12 +348,21 @@ void CtTreeStore::on_node_name_edited(const Glib::ustring& path, const Glib::ust
         return;
     }
     CtTreeIter ctIter = to_ct_tree_iter(iter);
-    if (ctIter.get_node_name() == new_text) {
+    if (ctIter.get_node_name().raw() == new_text.raw()) {
         return;
     }
+    // capture the old name chain before changing it, for the folder mirror
+    std::vector<Glib::ustring> oldChain;
+    CtTreeIter walker = ctIter;
+    while (walker) {
+        oldChain.push_back(walker.get_node_name());
+        walker = walker.parent();
+    }
+    std::reverse(oldChain.begin(), oldChain.end());
     ctIter.set_node_name(new_text);
     update_node_aux_icon(ctIter);
     _pCtMainWin->update_window_save_needed();
+    _pCtMainWin->mirror_rename_folder_for_node(oldChain, new_text);
 }
 void CtTreeIter::set_node_name(const Glib::ustring& node_name)
 {

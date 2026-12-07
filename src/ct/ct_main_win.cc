@@ -179,104 +179,61 @@ CtMainWin::CtMainWin(bool                            no_gui,
     });
 #endif
 #if GTKMM_MAJOR_VERSION >= 4
-    // GTK4 has no size-allocate signal: init the upper/lower split on first map + idle
-    _uCtProjectPanel->signal_map().connect([this]() {
-        if (not _lowerAreaPosInit) {
-            _lowerAreaPosInit = true;
-            Glib::signal_idle().connect([this]() -> bool {
-                const int height = _vPanedLeft.get_height();
-                if (height > 0) {
-                    _vPanedLeft.set_position(height / 2);
-                    _vPanedRight.set_position(height / 2);
-                }
-                return false;
-            });
-        }
-    });
-#endif
-#if GTKMM_MAJOR_VERSION >= 4
     _scrolledwindowText.set_child(_ctTextview.mm());
     _uCtWorkspaceBrowser.reset(new CtWorkspaceBrowser{this});
-    // 2x2 grid: left column = note tree / workspace panel, right column = note editor / workspace browser
+    // three columns: note tree | note editor | file manager (explorer-style)
     _vboxText.append(_init_window_header());
     _vboxText.append(_scrolledwindowText);
     _vboxText.set_expand(true);
     _vboxTree.append(_scrolledwindowTree);
     _scrolledwindowTree.set_expand(true);
-    _vPanedLeft.set_start_child(_vboxTree);
-    _vPanedLeft.set_end_child(*_uCtProjectPanel);
-    _vPanedRight.set_start_child(_vboxText);
-    _vPanedRight.set_end_child(*_uCtWorkspaceBrowser);
+    _hPanedFiles.set_start_child(_vboxText);
+    _hPanedFiles.set_end_child(*_uCtWorkspaceBrowser);
     if (_pCtConfig->treeRightSide) {
-        _hPaned.set_start_child(_vPanedRight);
-        _hPaned.set_end_child(_vPanedLeft);
+        _hPaned.set_start_child(_hPanedFiles);
+        _hPaned.set_end_child(_vboxTree);
     }
     else {
-        _hPaned.set_start_child(_vPanedLeft);
-        _hPaned.set_end_child(_vPanedRight);
+        _hPaned.set_start_child(_vboxTree);
+        _hPaned.set_end_child(_hPanedFiles);
     }
     _hPaned.set_expand(true);
     _vPaned.set_start_child(_hPaned);
 #else
     _scrolledwindowText.add(_ctTextview.mm());
     _uCtWorkspaceBrowser.reset(new CtWorkspaceBrowser{this});
-    // 2x2 grid: left column = note tree / workspace panel, right column = note editor / workspace browser.
-    // Both columns share ONE vertical divider (_hPaned), so the two trees always have the same width.
-    // (resize=true, shrink=false: no quadrant may collapse below its minimum and cover its neighbor)
+    // three columns: note tree | note editor | file manager (explorer-style)
     _vboxText.pack_start(_init_window_header(), false, false);
     _vboxText.pack_start(_scrolledwindowText);
     _vboxTree.pack_start(_scrolledwindowTree, Gtk::PACK_EXPAND_WIDGET);
-    _vPanedLeft.pack1(_vboxTree, true, false);
-    _vPanedLeft.pack2(*_uCtProjectPanel, true, false);
-    _vPanedRight.pack1(_vboxText, true, false);
-    _vPanedRight.pack2(*_uCtWorkspaceBrowser, true, false);
+    // the editor absorbs window width changes; the file column keeps a fixed width
+    _hPanedFiles.pack1(_vboxText, true, false);
+    _hPanedFiles.pack2(*_uCtWorkspaceBrowser, false, false);
     if (_pCtConfig->treeRightSide) {
-        _hPaned.pack1(_vPanedRight, Gtk::EXPAND);
-        _hPaned.pack2(_vPanedLeft, Gtk::FILL);
+        _hPaned.pack1(_hPanedFiles, Gtk::EXPAND);
+        _hPaned.pack2(_vboxTree, Gtk::FILL);
     }
     else {
-        _hPaned.pack1(_vPanedLeft, Gtk::FILL);
-        _hPaned.pack2(_vPanedRight, Gtk::EXPAND);
+        _hPaned.pack1(_vboxTree, Gtk::FILL);
+        _hPaned.pack2(_hPanedFiles, Gtk::EXPAND);
     }
     _vPaned.pack1(_hPaned, Gtk::EXPAND);
     // the win32 theme turns on the fat touch-friendly paned handle by default;
     // keep all dividers as slim hairlines (GTK3 only, GTK4 has no such property)
-    _vPanedLeft.set_wide_handle(false);
-    _vPanedRight.set_wide_handle(false);
+    _hPanedFiles.set_wide_handle(false);
     _hPaned.set_wide_handle(false);
     _vPaned.set_wide_handle(false);
-    // upper/lower split (50/50) on the first real allocation: map/idle can fire
-    // before the window is actually laid out, which used to collapse the upper half
-    _vPanedLeft.signal_size_allocate().connect([this](Gtk::Allocation& alloc) {
-        if (not _lowerAreaPosInit and alloc.get_height() > 100) {
-            _lowerAreaPosInit = true;
-            // refine to 50/50 once the window has settled
-            Glib::signal_idle().connect([this]() -> bool {
-                const int height = _vPanedLeft.get_allocated_height();
-                if (height > 100) {
-                    _vPanedLeft.set_position(height / 2);
-                    _vPanedRight.set_position(height / 2);
-                }
-                return false;
-            });
-        }
-    });
 #endif
-    // keep the two columns' horizontal divider aligned: dragging either one moves both,
-    // so the cross stays a cross and the four quadrants never overlap
-    _vPanedLeft.property_position().signal_changed().connect([this]() {
-        if (not _syncingPaned) {
-            _syncingPaned = true;
-            _vPanedRight.set_position(_vPanedLeft.get_position());
-            _syncingPaned = false;
-        }
-    });
-    _vPanedRight.property_position().signal_changed().connect([this]() {
-        if (not _syncingPaned) {
-            _syncingPaned = true;
-            _vPanedLeft.set_position(_vPanedRight.get_position());
-            _syncingPaned = false;
-        }
+    // initial three-column proportions: editor gets 2/3 of (editor + files).
+    // applies once on first mapping; afterwards the user's dragged positions survive
+    _hPanedFiles.signal_map().connect([this]() {
+        Glib::signal_idle().connect([this]() -> bool {
+            const int w = _hPanedFiles.get_allocated_width();
+            if (w > 200) {
+                _hPanedFiles.set_position(w * 2 / 3);
+            }
+            return false;
+        });
     });
     update_project_panel();
 #if GTKMM_MAJOR_VERSION >= 4
@@ -1600,31 +1557,16 @@ void CtMainWin::update_project_panel()
     }
     // workspace is bound to the opened document: each doc has its own <doc>.ctws sidecar
     const std::string docPath = _uCtStorage ? _uCtStorage->get_file_path().string() : std::string{};
-    // attach_to_doc -> set_workspace -> _refresh_ui() may show() the panel itself,
-    // so capture the old visibility BEFORE it runs
-    const bool wasVisible = _uCtProjectPanel->get_visible();
+    // the panel itself is no longer packed into the layout (the note tree IS the
+    // workspace tree now); it stays alive as the mount/monitor controller
     _uCtProjectPanel->attach_to_doc(docPath);
-    const bool hasContent = not (_uCtProjectPanel->get_mounts().empty() and _uCtProjectPanel->get_note_shortcuts().empty());
-    const bool showWorkspace = hasContent and _pCtConfig->rightSidebarVisible;
-    const bool becameVisible = showWorkspace and not wasVisible;
-    _uCtProjectPanel->set_visible(showWorkspace);
-    // hide the whole lower row when there is no workspace to browse:
-    // both columns then give all their height to the upper quadrants
+    const std::string root = _mirror_mount_root();
+    const bool showWorkspace = not root.empty() and _pCtConfig->rightSidebarVisible;
+    const bool becameVisible = showWorkspace and not _uCtWorkspaceBrowser->get_visible();
+    // third column: the file manager always shows the instance root / node folder
     _uCtWorkspaceBrowser->set_visible(showWorkspace);
-    if (becameVisible) {
-        // the lower row was collapsed while hidden; give it back half the height
-        Glib::signal_idle().connect([this]() -> bool {
-#if GTKMM_MAJOR_VERSION >= 4
-            const int h = _vPanedLeft.get_height();
-#else
-            const int h = _vPanedLeft.get_allocated_height();
-#endif
-            if (h > 100) {
-                _vPanedLeft.set_position(h / 2);
-                _vPanedRight.set_position(h / 2);
-            }
-            return false;
-        });
+    if (becameVisible and not root.empty()) {
+        _uCtWorkspaceBrowser->browse_path(root, true/*isDir*/);
     }
 }
 
@@ -1644,30 +1586,29 @@ void CtMainWin::show_hide_right_sidebar(bool visible)
 void CtMainWin::config_switch_tree_side()
 {
     auto tree_width = _vboxTree.get_width();
-    auto text_width = _vboxText.get_width();
 
 #if GTKMM_MAJOR_VERSION >= 4
     if (_pCtConfig->treeRightSide) {
-        _hPaned.set_start_child(_vPanedRight);
-        _hPaned.set_end_child(_vPanedLeft);
-        _hPaned.set_position(text_width);
+        _hPaned.set_start_child(_hPanedFiles);
+        _hPaned.set_end_child(_vboxTree);
+        _hPaned.set_position(_hPanedFiles.get_width() - tree_width);
     }
     else {
-        _hPaned.set_start_child(_vPanedLeft);
-        _hPaned.set_end_child(_vPanedRight);
+        _hPaned.set_start_child(_vboxTree);
+        _hPaned.set_end_child(_hPanedFiles);
         _hPaned.set_position(tree_width);
     }
 #else
-    _hPaned.remove(_vPanedLeft);
-    _hPaned.remove(_vPanedRight);
+    _hPaned.remove(_vboxTree);
+    _hPaned.remove(_hPanedFiles);
     if (_pCtConfig->treeRightSide) {
-        _hPaned.pack1(_vPanedRight, Gtk::EXPAND);
-        _hPaned.pack2(_vPanedLeft, Gtk::FILL);
-        _hPaned.property_position() = text_width;
+        _hPaned.pack1(_hPanedFiles, Gtk::EXPAND);
+        _hPaned.pack2(_vboxTree, Gtk::FILL);
+        _hPaned.property_position() = _hPanedFiles.get_width() - tree_width;
     }
     else {
-        _hPaned.pack1(_vPanedLeft, Gtk::FILL);
-        _hPaned.pack2(_vPanedRight, Gtk::EXPAND);
+        _hPaned.pack1(_vboxTree, Gtk::FILL);
+        _hPaned.pack2(_hPanedFiles, Gtk::EXPAND);
         _hPaned.property_position() = tree_width;
     }
 #endif
@@ -1840,6 +1781,14 @@ void CtMainWin::tree_node_paste_from_other_window(CtMainWin* pWinToCopyFrom, gin
 
 std::string CtMainWin::_mirror_mount_root() const
 {
+    // an instance lives inside its own root folder: the .ctb document itself
+    // is in that folder, and every node mirrors a directory under it
+    if (_uCtStorage) {
+        const fs::path& docPath = _uCtStorage->get_file_path();
+        if (not docPath.empty() and docPath.is_absolute()) {
+            return docPath.parent_path().string();
+        }
+    }
     const std::vector<std::string>& mounts = _uCtProjectPanel->get_mounts();
     return mounts.empty() ? std::string{} : mounts.front();
 }
@@ -1901,35 +1850,40 @@ Gtk::TreeModel::iterator CtMainWin::_mirror_find_node_by_chain(const std::vector
 
 void CtMainWin::_mirror_reveal_folder()
 {
-    if (_mirrorBusy) {
+    if (_mirrorBusy or not _uCtWorkspaceBrowser or not _uCtWorkspaceBrowser->get_visible()) {
         return;
     }
-    if (_uCtProjectPanel->get_mounts().empty()) {
+    const std::string root = _mirror_mount_root();
+    if (root.empty()) {
         return;
     }
     const std::vector<Glib::ustring> chain = _mirror_name_chain_of(curr_tree_iter());
     if (chain.empty()) {
         return;
     }
-    std::string fsPath = _mirror_mount_root();
+    std::string fsPath = root;
     for (const Glib::ustring& name : chain) {
         fsPath = Glib::build_filename(fsPath, name);
     }
+    if (not Glib::file_test(fsPath, Glib::FILE_TEST_IS_DIR)) {
+        g_mkdir_with_parents(fsPath.c_str(), 0755); // every node always has a folder
+    }
     _mirrorBusy = true;
-    _uCtProjectPanel->reveal_path(fsPath);
+    _uCtWorkspaceBrowser->browse_path(fsPath, true/*isDir*/);
     _mirrorBusy = false;
 }
 
 void CtMainWin::mirror_delete_folder_for_node(Gtk::TreeModel::iterator nodeIter)
 {
-    if (not nodeIter or _uCtProjectPanel->get_mounts().empty()) {
+    const std::string root = _mirror_mount_root();
+    if (not nodeIter or root.empty()) {
         return;
     }
     const std::vector<Glib::ustring> chain = _mirror_name_chain_of(nodeIter);
     if (chain.empty()) {
         return;
     }
-    std::string fsPath = _mirror_mount_root();
+    std::string fsPath = root;
     for (const Glib::ustring& name : chain) {
         fsPath = Glib::build_filename(fsPath, name);
     }
@@ -2002,18 +1956,77 @@ void CtMainWin::_mirror_on_folder_created(const std::string& fsPath)
 
 void CtMainWin::mirror_create_folder_from_node(const Gtk::TreeModel::iterator& nodeIter)
 {
-    if (not nodeIter or _uCtProjectPanel->get_mounts().empty()) {
+    const std::string root = _mirror_mount_root();
+    if (not nodeIter or root.empty()) {
         return;
     }
     const std::vector<Glib::ustring> chain = _mirror_name_chain_of(nodeIter);
     if (chain.empty()) {
         return;
     }
-    std::string fsPath = _mirror_mount_root();
+    std::string fsPath = root;
     for (const Glib::ustring& name : chain) {
         fsPath = Glib::build_filename(fsPath, name);
     }
-    g_mkdir_with_parents(fsPath.c_str(), 0755); // no-op when it already exists; fs monitors refresh the panel
+    g_mkdir_with_parents(fsPath.c_str(), 0755); // no-op when it already exists
+    if (_uCtWorkspaceBrowser and _uCtWorkspaceBrowser->get_visible()) {
+        _uCtWorkspaceBrowser->browse_path(fsPath, true/*isDir*/);
+    }
+}
+
+void CtMainWin::mirror_rename_folder_for_node(const std::vector<Glib::ustring>& oldChain, const Glib::ustring& newName)
+{
+    const std::string root = _mirror_mount_root();
+    if (root.empty() or oldChain.empty()) {
+        return;
+    }
+    auto pathOf = [&root](const std::vector<Glib::ustring>& chain) {
+        std::string p = root;
+        for (const Glib::ustring& name : chain) {
+            p = Glib::build_filename(p, name);
+        }
+        return p;
+    };
+    std::vector<Glib::ustring> newChain = oldChain;
+    newChain.back() = newName;
+    const std::string oldPath = pathOf(oldChain);
+    const std::string newPath = pathOf(newChain);
+    if (oldPath == newPath or not Glib::file_test(oldPath, Glib::FILE_TEST_IS_DIR)
+        or Glib::file_test(newPath, Glib::FILE_TEST_EXISTS)) {
+        return;
+    }
+    if (not fs::move_file(fs::path{oldPath}, fs::path{newPath})) {
+        spdlog::warn("mirror rename failed {} -> {}", oldPath, newPath);
+        return;
+    }
+    if (_uCtWorkspaceBrowser and _uCtWorkspaceBrowser->get_visible()) {
+        _uCtWorkspaceBrowser->browse_path(newPath, true/*isDir*/);
+    }
+}
+
+void CtMainWin::mirror_move_folder_for_node(Gtk::TreeModel::iterator oldIter, Gtk::TreeModel::iterator newIter)
+{
+    const std::string root = _mirror_mount_root();
+    if (root.empty() or not oldIter or not newIter) {
+        return;
+    }
+    auto pathOf = [&root](const std::vector<Glib::ustring>& chain) {
+        std::string p = root;
+        for (const Glib::ustring& name : chain) {
+            p = Glib::build_filename(p, name);
+        }
+        return p;
+    };
+    const std::string oldPath = pathOf(_mirror_name_chain_of(oldIter));
+    const std::string newPath = pathOf(_mirror_name_chain_of(newIter));
+    if (oldPath == newPath or not Glib::file_test(oldPath, Glib::FILE_TEST_IS_DIR)
+        or Glib::file_test(newPath, Glib::FILE_TEST_EXISTS)) {
+        return;
+    }
+    g_mkdir_with_parents(Glib::path_get_dirname(newPath).c_str(), 0755);
+    if (not fs::move_file(fs::path{oldPath}, fs::path{newPath})) {
+        spdlog::warn("mirror move failed {} -> {}", oldPath, newPath);
+    }
 }
 
 

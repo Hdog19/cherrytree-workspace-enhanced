@@ -401,6 +401,7 @@ void CtActions::node_move_after(Gtk::TreeModel::iterator iter_to_move,
         #endif
     };
     node_move_data_and_children(iter_to_move, new_node_iter);
+    _pCtMainWin->mirror_move_folder_for_node(iter_to_move, new_node_iter);
 
     // now we can remove the old iter (and all children)
     _pCtMainWin->resetPrevTreeIter();
