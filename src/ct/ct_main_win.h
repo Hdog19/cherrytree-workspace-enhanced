@@ -486,6 +486,7 @@ public:
 
 private:
     void _mirror_reveal_folder(); // notebook-tree selection changed -> reveal matching folder
+    void _sync_header_heights(); // align editor header & file nav bar with the tree row height
     void _mirror_on_folder_selected(const std::string& fsPath); // folder clicked -> jump to notebook node
     void _mirror_on_folder_created(const std::string& fsPath); // folder created -> create mirrored notebook node
     std::vector<Glib::ustring> _mirror_name_chain_of(Gtk::TreeModel::iterator nodeIter);

@@ -28,29 +28,6 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
 {
     set_spacing(0);
 
-    // navigation bar: back / up / current path
-#if GTKMM_MAJOR_VERSION >= 4
-    _navBar.set_margin_start(4); _navBar.set_margin_end(4);
-    _navBar.set_margin_top(4); _navBar.set_margin_bottom(4);
-    _navBar.append(_backButton);
-    _navBar.append(_upButton);
-    _navBar.append(_pathLabel);
-#else
-    _navBar.set_border_width(4);
-    _navBar.pack_start(_backButton, Gtk::PACK_SHRINK);
-    _navBar.pack_start(_upButton, Gtk::PACK_SHRINK);
-    _navBar.pack_start(_pathLabel);
-#endif
-    _navBar.set_spacing(4);
-    _backButton.set_label("←");
-    _backButton.set_tooltip_text("后退");
-    _backButton.set_sensitive(false);
-    _backButton.signal_clicked().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_back_clicked));
-    _upButton.set_label("↑");
-    _upButton.set_tooltip_text("上一级");
-    _upButton.signal_clicked().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_go_up));
-    _pathLabel.set_ellipsize(Pango::ELLIPSIZE_START);
-    _pathLabel.set_halign(Gtk::ALIGN_START);
 
     // list page (explorer-like)
     _rListStore = Gtk::ListStore::create(_columns);
@@ -236,7 +213,6 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _viewStack.append(*pIconScrolled);
     _pages.append(_viewStack);
     _pages.append(*pPropsBox);
-    set_start_child(_navBar);
     set_child(_pages);
 #else
     pScrolledList->add(_listView);
@@ -246,7 +222,6 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _viewStack.set_visible_child("details");
     _pages.add(_viewStack, "list");
     _pages.add(*pPropsBox, "props");
-    pack_start(_navBar, Gtk::PACK_SHRINK);
     pack_start(_pages);
     // bottom details strip for the selected entry (explorer-like)
     Gtk::Separator* pDetailsSeparator = Gtk::manage(new Gtk::Separator{});
@@ -266,24 +241,19 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _detailsLabel.set_margin_top(3); _detailsLabel.set_margin_bottom(3);
 #endif
     _pages.set_visible_child("list");
-    _pathLabel.set_text("在左侧工作空间中选择一个文件或文件夹");
 }
 
 CtWorkspaceBrowser::~CtWorkspaceBrowser() = default;
 
 void CtWorkspaceBrowser::browse_path(const std::string& path, bool isDir)
 {
-    _navHistory.clear();
-    _navigate(path, isDir, false);
+    _navigate(path, isDir);
 }
 
-void CtWorkspaceBrowser::_navigate(const std::string& path, bool isDir, bool pushHistory)
+void CtWorkspaceBrowser::_navigate(const std::string& path, bool isDir)
 {
     if (path.empty() or not Glib::file_test(path, Glib::FILE_TEST_EXISTS)) {
         return;
-    }
-    if (pushHistory and not _currPath.empty() and _currPath != path) {
-        _navHistory.push_back(_currPath);
     }
     if (isDir) {
         _fill_dir(path);
@@ -341,9 +311,7 @@ void CtWorkspaceBrowser::_fill_dir(const std::string& dirPath)
         row[_columns.colPath] = entry.path().string();
         row[_columns.colIsDir] = isDirEntry;
     }
-    _pathLabel.set_text(dirPath);
-    _backButton.set_sensitive(not _navHistory.empty());
-    _upButton.set_sensitive(not stdfs::path{dirPath}.parent_path().empty());
+
     _filling = false;
     _pages.set_visible_child("list");
 }
@@ -397,9 +365,7 @@ void CtWorkspaceBrowser::_fill_props(const std::string& filePath)
         _propPreview.clear();
     }
 
-    _pathLabel.set_text(filePath);
-    _backButton.set_sensitive(not _navHistory.empty());
-    _upButton.set_sensitive(not fpath.parent_path().empty());
+
     _pages.set_visible_child("props");
 }
 
@@ -523,7 +489,7 @@ void CtWorkspaceBrowser::_activate_entry(const std::string& entryPath, bool isDi
         return;
     }
     if (isDir) {
-        _navigate(entryPath, true, true);
+        _navigate(entryPath, true);
     }
     else {
         fs::open_filepath(fs::path{entryPath}, false, _pCtMainWin->get_ct_config());
@@ -1084,39 +1050,6 @@ void CtWorkspaceBrowser::_on_list_row_activated(const Gtk::TreeModel::Path& path
     }
     Gtk::TreeModel::Row row = *iter;
     _activate_entry(row[_columns.colPath], row[_columns.colIsDir]);
-}
-
-void CtWorkspaceBrowser::_on_back_clicked()
-{
-    if (_navHistory.empty()) {
-        return;
-    }
-    const std::string prevPath = _navHistory.back();
-    _navHistory.pop_back();
-    const bool isDirPrev = Glib::file_test(prevPath, Glib::FILE_TEST_IS_DIR);
-    // navigate without pushing history again
-    if (isDirPrev) {
-        _fill_dir(prevPath);
-    }
-    else {
-        _fill_props(prevPath);
-    }
-    // the page we just left stays reachable via "前进-less" up-navigation; keep history minimal
-    if (not _navHistory.empty()) {
-        _backButton.set_sensitive(true);
-    }
-}
-
-void CtWorkspaceBrowser::_go_up()
-{
-    if (_currPath.empty()) {
-        return;
-    }
-    const stdfs::path parent = stdfs::path{_currPath}.parent_path();
-    if (parent.empty()) {
-        return;
-    }
-    _navigate(parent.string(), true, true);
 }
 
 Glib::ustring CtWorkspaceBrowser::_format_size(guint64 bytes)

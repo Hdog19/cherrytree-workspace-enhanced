@@ -239,6 +239,7 @@ CtMainWin::CtMainWin(bool                            no_gui,
 #if GTKMM_MAJOR_VERSION >= 4
     init_app_actions_gtk4();
 #endif
+    _sync_header_heights();
 
     #if GTKMM_MAJOR_VERSION < 4
     _vPaned.pack2(_hBoxVte, Gtk::FILL);
@@ -837,6 +838,7 @@ void CtMainWin::update_theme()
     css_str += ".ct-tree-scroll-panel { background-color: " + _pCtConfig->ttDefBg + "; } ";
     css_str += ".ct-header-panel { background-color: " + _pCtConfig->ttDefBg + "; } ";
     css_str += ".ct-header-panel button { margin: 2px; padding: 0 4px 0 4px; } ";
+
     css_str += ".ct-status-bar bar { margin: 0px; } ";
 #if defined(_WIN32)
     // without this the progress bar height is 1 or 2 px, hardly visible (#2373)
@@ -1048,6 +1050,34 @@ Gtk::Box& CtMainWin::_init_status_bar()
     });
     _ctStatusBar.set_progress_stop(false);
     return _ctStatusBar.hbox;
+}
+
+void CtMainWin::_sync_header_heights()
+{
+    // the tree's first row is the visual anchor: measure its background height and
+    // pin the editor header and the file column nav bar to the same height
+    Glib::signal_idle().connect([this]() -> bool {
+        static int retries = 0;
+        if (not _uCtTreeview or not _uCtTreestore or _uCtTreestore->get_store()->children().empty()) {
+            return false;
+        }
+        Gtk::TreeViewColumn* pCol = _uCtTreeview->get_column(0);
+        if (not pCol) {
+            return false;
+        }
+        Gdk::Rectangle rect;
+        _uCtTreeview->get_background_area(Gtk::TreeModel::Path("0"), *pCol, rect);
+        const int h = rect.get_height();
+        if (h < 10) {
+            return ++retries < 30; // not laid out yet: retry on the next idle
+        }
+        retries = 0;
+        _ctWinHeader.eventBox.set_size_request(-1, h);
+        _ctWinHeader.headerBox.set_valign(Gtk::ALIGN_CENTER);
+        _ctWinHeader.nameLabel.set_valign(Gtk::ALIGN_CENTER);
+
+        return false;
+    });
 }
 
 Gtk::EventBox& CtMainWin::_init_window_header()

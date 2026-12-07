@@ -64,7 +64,7 @@ public:
     std::string current_dir() const;
 
 protected:
-    void        _navigate(const std::string& path, bool isDir, bool pushHistory);
+    void        _navigate(const std::string& path, bool isDir);
     void        _fill_dir(const std::string& dirPath);
     void        _fill_props(const std::string& filePath);
     void        _on_list_cursor_changed();
@@ -97,8 +97,7 @@ protected:
     void        _show_details(const Gtk::TreeModel::Row& row);
     void        _clear_details();
     void        _refresh_current();
-    void        _on_back_clicked();
-    void        _go_up();
+
     void        _switch_list();
     void        _switch_props();
     // file operations (explorer-like context menu)
@@ -127,10 +126,7 @@ protected:
     Gtk::Stack      _viewStack;    // list page content: "details" (TreeView) / "icons" (IconView)
     ViewMode        _viewMode{ViewMode::Details};
     Gtk::Stack      _pages;        // "list" / "props"
-    Gtk::Button     _backButton;
-    Gtk::Button     _upButton;
-    Gtk::Label      _pathLabel;
-    Gtk::Box        _navBar;
+
     // properties page
     Gtk::Image      _propIcon;
     Gtk::Label      _propName;
@@ -141,7 +137,6 @@ protected:
     Gtk::Button     _copyPathButton;
     std::string     _currPath;      // path currently displayed (folder on list page, file on props page)
     bool            _currIsDir{true};
-    std::vector<std::string> _navHistory;
     bool            _filling{false};
     // explorer-like state
     Gtk::Label      _detailsLabel;  // bottom strip: info of the selected entry
