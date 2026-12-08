@@ -1914,7 +1914,18 @@ void CtMainWin::_mirror_reveal_folder()
         fsPath = Glib::build_filename(fsPath, name);
     }
     if (not Glib::file_test(fsPath, Glib::FILE_TEST_IS_DIR)) {
-        g_mkdir_with_parents(fsPath.c_str(), 0755); // every node always has a folder
+        // do not create empty folders merely by selecting nodes; fall back to the
+        // nearest existing ancestor so the file panel stays usable without clutter
+        std::string probe = fsPath;
+        while (not probe.empty() and not Glib::file_test(probe, Glib::FILE_TEST_IS_DIR)) {
+            const std::string parent = Glib::path_get_dirname(probe);
+            if (parent == probe or parent.size() < root.size()) { probe.clear(); break; }
+            probe = parent;
+        }
+        if (probe.empty()) {
+            return;
+        }
+        fsPath = probe;
     }
     _mirrorBusy = true;
     _uCtWorkspaceBrowser->browse_path(fsPath, true/*isDir*/);

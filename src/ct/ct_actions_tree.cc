@@ -264,8 +264,34 @@ void CtActions::_node_add(const CtDuplicateShared duplicate_shared,
         CtTreeIter currTreeIter = _pCtMainWin->curr_tree_iter();
         nodeData.syntax = currTreeIter ? currTreeIter.get_node_syntax_highlighting() : CtConst::RICH_TEXT_ID;
         // explorer-style: no properties dialog, create right away with a default
-        // name and let the user rename it inline on the tree (set_cursor below)
-        nodeData.name = add_as_child ? "新子节点" : "新节点";
+        // name and let the user rename it inline on the tree (set_cursor below).
+        // make the default name unique among siblings so two fresh nodes never
+        // share a single mirrored folder on disk
+        const Glib::ustring baseName = add_as_child ? "新子节点" : "新节点";
+        CtTreeStore& ts = _pCtMainWin->get_tree_store();
+        std::vector<Glib::ustring> usedNames;
+        auto collectNames = [&ts, &usedNames](Gtk::TreeNodeChildren children) {
+            for (auto& row : children) {
+                usedNames.push_back(ts.to_ct_tree_iter(row).get_node_name());
+            }
+        };
+        if (add_as_child) {
+            collectNames(currTreeIter ? currTreeIter->children() : ts.get_store()->children());
+        }
+        else if (currTreeIter and currTreeIter->parent()) {
+            collectNames(currTreeIter->parent()->children());
+        }
+        else {
+            collectNames(ts.get_store()->children());
+        }
+        auto nameInUse = [&usedNames](const Glib::ustring& name) {
+            for (const auto& used : usedNames) { if (used.raw() == name.raw()) return true; }
+            return false;
+        };
+        nodeData.name = baseName;
+        for (int suffix = 2; nameInUse(nodeData.name); ++suffix) {
+            nodeData.name = baseName + Glib::ustring::format(suffix);
+        }
     }
     else {
         pWinToCopyFrom->get_tree_store().get_node_data(*pCtTreeIterFrom, nodeData, true/*loadTextBuffer*/);
@@ -342,7 +368,8 @@ Gtk::TreeModel::iterator CtActions::_node_add_with_data(Gtk::TreeModel::iterator
     ct_treestore.update_node_aux_icon(nodeCtIter);
     _pCtMainWin->get_tree_view().set_cursor_safe(nodeIter);
     _pCtMainWin->get_text_view().mm().grab_focus();
-    _pCtMainWin->mirror_create_folder_from_node(nodeIter); // notebook <-> workspace mirror link
+    // folders are no longer created for every node up-front; a node gets a
+    // folder only once the user actually puts files in it
     return nodeIter;
 }
 
