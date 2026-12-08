@@ -96,9 +96,9 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     // renderers are packed manually so the mouse-over shading can be drawn per item
     _iconView.set_model(_rListStore);
     {
-        Gtk::CellRendererPixbuf* pIconCell = Gtk::manage(new Gtk::CellRendererPixbuf);
-        _iconView.pack_start(*pIconCell, false);
-        _iconView.add_attribute(pIconCell->property_pixbuf(), _columns.colIcon);
+        _pIconPixCell = Gtk::manage(new Gtk::CellRendererPixbuf);
+        _iconView.pack_start(*_pIconPixCell, false);
+        _iconView.add_attribute(_pIconPixCell->property_pixbuf(), _columns.colIcon);
         _pIconTextCell = Gtk::manage(new Gtk::CellRendererText);
         _pIconTextCell->property_alignment() = Pango::ALIGN_CENTER;
         _pIconTextCell->property_xalign() = 0.5f;
@@ -240,22 +240,12 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _detailsLabel.set_margin_left(6); _detailsLabel.set_margin_right(6);
     _detailsLabel.set_margin_top(3); _detailsLabel.set_margin_bottom(3);
 #endif
-    _pages.set_visible_child("list");
     // restore the saved view preset (config is loaded before windows are built)
     const int savedMode = _pCtMainWin->get_ct_config()->workspaceViewMode;
     if (savedMode >= 0 and savedMode <= 4) {
         _viewMode = static_cast<ViewMode>(savedMode);
-        int itemWidth = 96;
-        switch (_viewMode) {
-            case ViewMode::Details:         _viewStack.set_visible_child("details"); break;
-            case ViewMode::SmallIcons:      itemWidth = 80;  _viewStack.set_visible_child("icons"); break;
-            case ViewMode::MediumIcons:     itemWidth = 112; _viewStack.set_visible_child("icons"); break;
-            case ViewMode::LargeIcons:      itemWidth = 160; _viewStack.set_visible_child("icons"); break;
-            case ViewMode::ExtraLargeIcons: itemWidth = 230; _viewStack.set_visible_child("icons"); break;
-        }
-        _iconView.set_item_width(itemWidth);
-        if (_pIconTextCell) _pIconTextCell->property_wrap_width() = itemWidth - 10;
     }
+    _apply_view_to_stack();
 }
 
 CtWorkspaceBrowser::~CtWorkspaceBrowser() = default;
@@ -328,7 +318,7 @@ void CtWorkspaceBrowser::_fill_dir(const std::string& dirPath)
     }
 
     _filling = false;
-    _pages.set_visible_child("list");
+    _apply_view_to_stack();
 }
 
 void CtWorkspaceBrowser::_fill_props(const std::string& filePath)
@@ -562,53 +552,94 @@ void CtWorkspaceBrowser::_set_view_mode(ViewMode mode)
 {
     _viewMode = mode;
     _pCtMainWin->get_ct_config()->workspaceViewMode = static_cast<int>(mode);
+    _apply_view_to_stack();
+    _refresh_current(); // refill the model with icons of the new size
+}
+
+// single place that maps the current view mode onto the widget stack and cell sizes
+void CtWorkspaceBrowser::_apply_view_to_stack()
+{
+    _pages.set_visible_child("list");
+    if (_viewMode == ViewMode::Details) {
+        _viewStack.set_visible_child("details");
+        return;
+    }
+    _viewStack.set_visible_child("icons");
     int itemWidth = 96;
-    switch (mode) {
-        case ViewMode::Details:
-            _viewStack.set_visible_child("details");
-            break;
-        case ViewMode::SmallIcons:
-            itemWidth = 80;
-            _viewStack.set_visible_child("icons");
-            break;
-        case ViewMode::MediumIcons:
-            itemWidth = 112;
-            _viewStack.set_visible_child("icons");
-            break;
-        case ViewMode::LargeIcons:
-            itemWidth = 160;
-            _viewStack.set_visible_child("icons");
-            break;
-        case ViewMode::ExtraLargeIcons:
-            itemWidth = 230;
-            _viewStack.set_visible_child("icons");
-            break;
+    switch (_viewMode) {
+        case ViewMode::SmallIcons:      itemWidth = 84;  break;
+        case ViewMode::MediumIcons:     itemWidth = 118; break;
+        case ViewMode::LargeIcons:      itemWidth = 168; break;
+        case ViewMode::ExtraLargeIcons: itemWidth = 236; break;
+        default: break;
+    }
+    const int iconSize = _view_icon_size();
+    if (_pIconPixCell) {
+        // portrait cell: thumbnails are fitted into a 3:4 box, so every tile
+        // has the same vertical proportions regardless of the source image
+        _pIconPixCell->set_fixed_size(iconSize, iconSize * 4 / 3);
     }
     _iconView.set_item_width(itemWidth);
     if (_pIconTextCell) {
-        _pIconTextCell->property_wrap_width() = itemWidth - 10;
+        _pIconTextCell->property_wrap_width() = itemWidth - 14;
     }
-    _refresh_current(); // refill the model with icons of the new size
 }
 
 Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_entry_pixbuf(const std::string& path, bool isDir)
 {
     const int size = _view_icon_size();
-    if (_viewMode != ViewMode::Details and not isDir and _is_image(path)) {
-        if (auto rThumb = _load_thumbnail(path, size)) {
-            return rThumb;
-        }
+    if (_viewMode == ViewMode::Details) {
+        return _get_icon(path, isDir, size);
     }
-    return _get_icon(path, isDir, size);
+    // icons view: always produce a portrait tile so the grid stays uniform
+    const int boxW = size;
+    const int boxH = size * 4 / 3;
+    Glib::RefPtr<Gdk::Pixbuf> src;
+    if (not isDir and _is_image(path)) {
+        src = _load_thumbnail(path, boxW, boxH);
+    }
+    if (not src) {
+        src = _get_icon(path, isDir, size);
+    }
+    return _fit_portrait(src, boxW, boxH);
 }
 
-Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_load_thumbnail(const std::string& path, int size)
+Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_fit_portrait(const Glib::RefPtr<Gdk::Pixbuf>& src, int boxW, int boxH)
+{
+    if (not src or boxW <= 0 or boxH <= 0) {
+        return src;
+    }
+    const int sw = src->get_width();
+    const int sh = src->get_height();
+    if (sw <= 0 or sh <= 0) {
+        return src;
+    }
+    double scale = std::min((double)boxW / sw, (double)boxH / sh);
+    if (scale > 4.0) {
+        scale = 4.0; // do not blow tiny bitmaps up beyond recognition
+    }
+    const int dw = std::max(1, (int)std::lround(sw * scale));
+    const int dh = std::max(1, (int)std::lround(sh * scale));
+    Glib::RefPtr<Gdk::Pixbuf> scaled = (dw == sw and dh == sh)
+        ? src : src->scale_simple(dw, dh, Gdk::INTERP_BILINEAR);
+    Glib::RefPtr<Gdk::Pixbuf> canvas = Gdk::Pixbuf::create(Gdk::COLORSPACE_RGB, true, 8, boxW, boxH);
+    if (not canvas) {
+        return scaled;
+    }
+    canvas->fill(0x00000000);
+    const int ox = (boxW - dw) / 2;
+    const int oy = (boxH - dh) / 2;
+    scaled->composite(canvas, ox, oy, dw, dh, ox, oy, 1.0, 1.0, Gdk::INTERP_BILINEAR, 255);
+    return canvas;
+}
+
+Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_load_thumbnail(const std::string& path, int maxW, int maxH)
 {
     try {
         std::ifstream ifs{path, std::ios::binary};
         std::string data{std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>()};
         auto loader = Gdk::PixbufLoader::create();
-        loader->set_size(size, size);
+        loader->set_size(std::max(1, maxW), std::max(1, maxH));
         loader->write(reinterpret_cast<const guint8*>(data.data()), data.size());
         loader->close();
         return loader->get_pixbuf();
@@ -743,6 +774,8 @@ void CtWorkspaceBrowser::_show_list_menu(GdkEventButton* pEvent, const std::vect
         pViewMenu->append(*pItem);
     };
     addViewMode("详细信息", ViewMode::Details);
+    addViewMode("小图标", ViewMode::SmallIcons);
+    addViewMode("中等图标", ViewMode::MediumIcons);
     addViewMode("大图标", ViewMode::LargeIcons);
     addViewMode("超大图标", ViewMode::ExtraLargeIcons);
     Gtk::MenuItem* pViewItem = Gtk::manage(new Gtk::MenuItem{"查看", true});

@@ -77,7 +77,9 @@ protected:
     void        _set_view_mode(ViewMode mode);
     int         _view_icon_size() const;
     Glib::RefPtr<Gdk::Pixbuf> _entry_pixbuf(const std::string& path, bool isDir);
-    Glib::RefPtr<Gdk::Pixbuf> _load_thumbnail(const std::string& path, int size);
+    Glib::RefPtr<Gdk::Pixbuf> _load_thumbnail(const std::string& path, int maxW, int maxH);
+    static Glib::RefPtr<Gdk::Pixbuf> _fit_portrait(const Glib::RefPtr<Gdk::Pixbuf>& src, int boxW, int boxH);
+    void        _apply_view_to_stack();
     void        _on_icon_selection_changed();
     void        _on_icon_item_activated(const Gtk::TreeModel::Path& path);
     bool        _on_icon_button_press(GdkEventButton* pEvent);
@@ -89,6 +91,7 @@ protected:
     Gtk::TreeModel::Path _iconHoverPath;
     bool        _iconHoverValid{false};
     Gtk::CellRendererText* _pIconTextCell{nullptr};
+    Gtk::CellRendererPixbuf* _pIconPixCell{nullptr};
     bool        _on_icon_key_press(GdkEventKey* pEvent);
     bool        _handle_key_press(GdkEventKey* pEvent, const std::vector<std::string>& selPaths);
     std::vector<std::string> _list_sel_paths();
