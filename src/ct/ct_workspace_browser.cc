@@ -565,15 +565,11 @@ void CtWorkspaceBrowser::_apply_view_to_stack()
         return;
     }
     _viewStack.set_visible_child("icons");
-    int itemWidth = 96;
-    switch (_viewMode) {
-        case ViewMode::SmallIcons:      itemWidth = 100; break;
-        case ViewMode::MediumIcons:     itemWidth = 140; break;
-        case ViewMode::LargeIcons:      itemWidth = 190; break;
-        case ViewMode::ExtraLargeIcons: itemWidth = 270; break;
-        default: break;
-    }
     const int iconSize = _view_icon_size();
+    // the caption must not be much wider than the icon, otherwise the small
+    // presets look loose: short names sit in a wide empty band
+    const int labelWidth = iconSize + 32;
+    const int itemWidth = labelWidth + 10;
     if (_pIconPixCell) {
         // portrait cell: thumbnails are fitted into a 3:4 box, so every tile
         // has the same vertical proportions regardless of the source image
@@ -581,7 +577,7 @@ void CtWorkspaceBrowser::_apply_view_to_stack()
     }
     _iconView.set_item_width(itemWidth);
     if (_pIconTextCell) {
-        _pIconTextCell->property_wrap_width() = itemWidth - 14;
+        _pIconTextCell->property_wrap_width() = labelWidth;
     }
 }
 
