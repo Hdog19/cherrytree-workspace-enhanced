@@ -1191,6 +1191,19 @@ void CtTreeStore::update_node_data(const Gtk::TreeModel::iterator& treeIter, con
 {
     Gtk::TreeRow row = *treeIter;
 
+    // a rename through the node properties dialog (or any other path using
+    // update_node_data) must also rename the mirrored folder, like the inline rename does
+    const Glib::ustring oldName = to_ct_tree_iter(treeIter).get_node_name();
+    std::vector<Glib::ustring> oldChain;
+    if (oldName != nodeData.name) {
+        CtTreeIter walker = to_ct_tree_iter(treeIter);
+        while (walker) {
+            oldChain.push_back(walker.get_node_name());
+            walker = walker.parent();
+        }
+        std::reverse(oldChain.begin(), oldChain.end());
+    }
+
     row[_columns.colNodeUniqueId] = nodeData.nodeId;
     row[_columns.colSharedNodesMasterId] = nodeData.sharedNodesMasterId;
     row[_columns.colNodeSequence] = nodeData.sequence;
@@ -1213,6 +1226,9 @@ void CtTreeStore::update_node_data(const Gtk::TreeModel::iterator& treeIter, con
     update_node_aux_icon(treeIter);
     add_used_tags(nodeData.tags);
     _nodes_names_dict[nodeData.nodeId] = nodeData.name;
+    if (not oldChain.empty()) {
+        _pCtMainWin->mirror_rename_folder_for_node(oldChain, nodeData.name);
+    }
 }
 
 void CtTreeStore::update_node_icon(const Gtk::TreeModel::iterator& treeIter)
