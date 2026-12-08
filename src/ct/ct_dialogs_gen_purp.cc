@@ -24,6 +24,7 @@
 #include "ct_dialogs.h"
 #include "ct_main_win.h"
 #include <glib/gstdio.h>
+#include <functional>
 
 namespace {
 
@@ -826,6 +827,21 @@ std::string CtDialogs::file_save_as_dialog(Gtk::Window* pParentWin, const CtFile
 #endif
 }
 
+// recursively locate the GtkTreeView embedded inside GtkFileChooserWidget
+static GtkWidget* _find_file_chooser_tree_view(GtkWidget* widget)
+{
+    if (GTK_IS_TREE_VIEW(widget)) return widget;
+    if (GTK_IS_CONTAINER(widget)) {
+        GList* children = gtk_container_get_children(GTK_CONTAINER(widget));
+        for (GList* p = children; p; p = p->next) {
+            GtkWidget* found = _find_file_chooser_tree_view(GTK_WIDGET(p->data));
+            if (found) { g_list_free(children); return found; }
+        }
+        g_list_free(children);
+    }
+    return nullptr;
+}
+
 std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFileSelectArgs& args)
 {
 #if GTK_MAJOR_VERSION >= 4
@@ -845,10 +861,9 @@ std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFi
     (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Cancel"), Gtk::RESPONSE_CANCEL, "ct_cancel");
     (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Save"), Gtk::RESPONSE_ACCEPT, "ct_save-as");
     chooser->property_destroy_with_parent() = true;
-    // explicit "New Folder" button: create a folder in the current dir and enter it
-    auto newFolderBtn = Gtk::manage(new Gtk::Button(_("New Folder")));
     Gtk::FileChooserDialog* pChooser = chooser.get();
-    newFolderBtn->signal_clicked().connect([pChooser, pParentWin]() {
+    // shared helper: create a folder in the current dir and enter it
+    auto createNewFolder = [pChooser, pParentWin]() {
         CtDialogTextEntry dlg(_("New Folder"), false, pParentWin);
         if (dlg.run() != Gtk::RESPONSE_OK) return;
         const Glib::ustring name = dlg.get_entry_text();
@@ -861,9 +876,48 @@ std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFi
             return;
         }
         if (g_mkdir(path.c_str(), 0755) == 0) pChooser->set_current_folder(path);
-    });
+    };
+    // explicit "New Folder" button
+    auto newFolderBtn = Gtk::manage(new Gtk::Button(_("New Folder")));
+    newFolderBtn->signal_clicked().connect([createNewFolder]() { createNewFolder(); });
     chooser->get_content_area()->pack_end(*newFolderBtn, false, false, 0);
     chooser->show_all_children();
+    // hook the internal GtkTreeView: click empty area clears selection, right-click shows menu
+    GtkWidget* pTree = _find_file_chooser_tree_view(GTK_WIDGET(chooser->gobj()));
+    if (pTree) {
+        struct TreeCtx { GtkWidget* tree; std::function<void()> newFolder; };
+        auto pCtx = new TreeCtx{pTree, createNewFolder};
+        g_signal_connect_data(pTree, "event",
+            G_CALLBACK(+[](GtkWidget* tree, GdkEvent* event, gpointer data) -> gboolean {
+                if (event->type != GDK_BUTTON_PRESS) return FALSE;
+                GdkEventButton* ev = reinterpret_cast<GdkEventButton*>(event);
+                TreeCtx* ctx = static_cast<TreeCtx*>(data);
+                GtkTreePath* pPath = nullptr;
+                gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(tree), (gint)ev->x, (gint)ev->y, &pPath, nullptr, nullptr, nullptr);
+                if (ev->button == 1 and not pPath) {
+                    gtk_tree_selection_unselect_all(gtk_tree_view_get_selection(GTK_TREE_VIEW(tree)));
+                }
+                else if (ev->button == 3) {
+                    GtkWidget* pMenu = gtk_menu_new();
+                    GtkWidget* pNew = gtk_menu_item_new_with_label(_("New Folder"));
+                    g_signal_connect_data(pNew, "activate",
+                        G_CALLBACK(+[](GtkMenuItem*, gpointer d) { (*static_cast<std::function<void()>*>(d))(); }),
+                        new std::function<void()>(ctx->newFolder),
+                        +[](gpointer d, GClosure*) { delete static_cast<std::function<void()>*>(d); }, static_cast<GConnectFlags>(0));
+                    gtk_menu_shell_append(GTK_MENU_SHELL(pMenu), pNew);
+                    GtkWidget* pClear = gtk_menu_item_new_with_label(_("Clear Selection"));
+                    g_signal_connect_data(pClear, "activate",
+                        G_CALLBACK(+[](GtkMenuItem*, gpointer tree) {
+                            gtk_tree_selection_unselect_all(gtk_tree_view_get_selection(GTK_TREE_VIEW(tree)));
+                        }), tree, nullptr, static_cast<GConnectFlags>(0));
+                    gtk_menu_shell_append(GTK_MENU_SHELL(pMenu), pClear);
+                    gtk_widget_show_all(pMenu);
+                    gtk_menu_popup_at_pointer(GTK_MENU(pMenu), reinterpret_cast<GdkEvent*>(ev));
+                }
+                if (pPath) gtk_tree_path_free(pPath);
+                return (ev->button == 3 or not pPath) ? TRUE : FALSE;
+            }), pCtx, +[](gpointer data, GClosure*) { delete static_cast<TreeCtx*>(data); }, static_cast<GConnectFlags>(0));
+    }
     //chooser->set_do_overwrite_confirmation(true); unfortunately works only with Gtk::FILE_CHOOSER_ACTION_SAVE
     if (args.curr_folder.empty() or not fs::is_directory(args.curr_folder)) {
         chooser->set_current_folder(g_get_home_dir());

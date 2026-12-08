@@ -3200,3 +3200,15 @@ msgstr "您确定要重置为默认值吗？"
 
 #~ msgid "Find in Multiple Nodes..."
 #~ msgstr "在多个节点中搜索..."
+
+
+msgid "New Folder"
+msgstr "新建文件夹"
+
+
+msgid "Clear Selection"
+msgstr "取消选择"
+
+
+msgid "A file or folder with that name already exists"
+msgstr "同名文件或文件夹已存在"
