@@ -752,6 +752,12 @@ std::string CtDialogs::file_select_dialog(Gtk::Window* pParentWin, const CtFileS
 #endif
 }
 
+#if GTK_MAJOR_VERSION < 4
+static std::unique_ptr<Gtk::FileChooserDialog> _build_folder_chooser(Gtk::Window* pParentWin,
+                                                                    const Glib::ustring& title,
+                                                                    const std::string& curr_folder);
+#endif
+
 std::string CtDialogs::folder_select_dialog(Gtk::Window* pParentWin, const std::string& curr_folder)
 {
 #if GTK_MAJOR_VERSION >= 4
@@ -761,19 +767,8 @@ std::string CtDialogs::folder_select_dialog(Gtk::Window* pParentWin, const std::
     _set_file_chooser_current_folder(chooser, curr_folder);
     return Gtk::ResponseType::ACCEPT == _run_dialog_blocking(chooser) ? _get_chooser_selected_path(chooser) : std::string{};
 #else
-    auto chooser = Gtk::FileChooserNative::create(_("Select Folder"), *pParentWin, Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
-#if GTKMM_MAJOR_VERSION < 3
-    auto chooser = std::make_unique<Gtk::FileChooserDialog>(*pParentWin, _("Select Folder"), Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
-    chooser->add_button(Gtk::StockID{GTK_STOCK_CANCEL}, Gtk::RESPONSE_CANCEL);
-    chooser->add_button(Gtk::StockID{GTK_STOCK_OPEN}, Gtk::RESPONSE_ACCEPT);
-    chooser->property_destroy_with_parent() = true;
-#endif
-    if (curr_folder.empty() or not Glib::file_test(curr_folder, Glib::FILE_TEST_IS_DIR)) {
-        chooser->set_current_folder(g_get_home_dir());
-    }
-    else {
-        chooser->set_current_folder(curr_folder);
-    }
+    // same look as the "new instance" dialog (GTK-drawn, with New Folder button + right-click menu)
+    auto chooser = _build_folder_chooser(pParentWin, _("Select Folder"), curr_folder);
     return chooser->run() == Gtk::RESPONSE_ACCEPT ? chooser->get_filename() : "";
 #endif
 }
@@ -842,27 +837,19 @@ static GtkWidget* _find_file_chooser_tree_view(GtkWidget* widget)
     return nullptr;
 }
 
-std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFileSelectArgs& args)
+#if GTK_MAJOR_VERSION < 4
+// build a GTK3 folder chooser identical in look to the "new instance" dialog:
+// SELECT_FOLDER + native New Folder button + our explicit New Folder button + right-click menu
+static std::unique_ptr<Gtk::FileChooserDialog> _build_folder_chooser(Gtk::Window* pParentWin,
+                                                                    const Glib::ustring& title,
+                                                                    const std::string& curr_folder)
 {
-#if GTK_MAJOR_VERSION >= 4
-    Gtk::FileChooserDialog chooser{*pParentWin, _("Save To Folder"), Gtk::FileChooser::Action::SELECT_FOLDER};
-    chooser.add_button(_("Cancel"), Gtk::ResponseType::CANCEL);
-    chooser.add_button(_("Save"), Gtk::ResponseType::ACCEPT);
-    chooser.set_create_folders(true);
-    _set_file_chooser_current_folder(chooser, args.curr_folder);
-    if (not args.curr_file_name.empty()) {
-        chooser.set_current_name(args.curr_file_name.string());
-    }
-    return Gtk::ResponseType::ACCEPT == _run_dialog_blocking(chooser) ? _get_chooser_selected_path(chooser) : std::string{};
-#else
-    // SELECT_FOLDER + create_folders shows GTK's native "New Folder" button
-    auto chooser = std::make_unique<Gtk::FileChooserDialog>(*pParentWin, _("Save To Folder"), Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
+    auto chooser = std::make_unique<Gtk::FileChooserDialog>(*pParentWin, title, Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
     chooser->set_create_folders(true);
     (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Cancel"), Gtk::RESPONSE_CANCEL, "ct_cancel");
-    (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Save"), Gtk::RESPONSE_ACCEPT, "ct_save-as");
+    (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Open"), Gtk::RESPONSE_ACCEPT, "ct_save-as");
     chooser->property_destroy_with_parent() = true;
     Gtk::FileChooserDialog* pChooser = chooser.get();
-    // shared helper: create a folder in the current dir and enter it
     auto createNewFolder = [pChooser, pParentWin]() {
         CtDialogTextEntry dlg(_("New Folder"), false, pParentWin);
         if (dlg.run() != Gtk::RESPONSE_OK) return;
@@ -877,12 +864,10 @@ std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFi
         }
         if (g_mkdir(path.c_str(), 0755) == 0) pChooser->set_current_folder(path);
     };
-    // explicit "New Folder" button
     auto newFolderBtn = Gtk::manage(new Gtk::Button(_("New Folder")));
     newFolderBtn->signal_clicked().connect([createNewFolder]() { createNewFolder(); });
     chooser->get_content_area()->pack_end(*newFolderBtn, false, false, 0);
     chooser->show_all_children();
-    // hook the internal GtkTreeView: click empty area clears selection, right-click shows menu
     GtkWidget* pTree = _find_file_chooser_tree_view(GTK_WIDGET(chooser->gobj()));
     if (pTree) {
         struct TreeCtx { GtkWidget* tree; std::function<void()> newFolder; };
@@ -918,13 +903,30 @@ std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFi
                 return (ev->button == 3 or not pPath) ? TRUE : FALSE;
             }), pCtx, +[](gpointer data, GClosure*) { delete static_cast<TreeCtx*>(data); }, static_cast<GConnectFlags>(0));
     }
-    //chooser->set_do_overwrite_confirmation(true); unfortunately works only with Gtk::FILE_CHOOSER_ACTION_SAVE
-    if (args.curr_folder.empty() or not fs::is_directory(args.curr_folder)) {
+    if (curr_folder.empty() or not fs::is_directory(curr_folder)) {
         chooser->set_current_folder(g_get_home_dir());
     }
     else {
-        chooser->set_current_folder(args.curr_folder.string());
+        chooser->set_current_folder(curr_folder);
     }
+    return chooser;
+}
+#endif
+
+std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFileSelectArgs& args)
+{
+#if GTK_MAJOR_VERSION >= 4
+    Gtk::FileChooserDialog chooser{*pParentWin, _("Save To Folder"), Gtk::FileChooser::Action::SELECT_FOLDER};
+    chooser.add_button(_("Cancel"), Gtk::ResponseType::CANCEL);
+    chooser.add_button(_("Save"), Gtk::ResponseType::ACCEPT);
+    chooser.set_create_folders(true);
+    _set_file_chooser_current_folder(chooser, args.curr_folder);
+    if (not args.curr_file_name.empty()) {
+        chooser.set_current_name(args.curr_file_name.string());
+    }
+    return Gtk::ResponseType::ACCEPT == _run_dialog_blocking(chooser) ? _get_chooser_selected_path(chooser) : std::string{};
+#else
+    auto chooser = _build_folder_chooser(pParentWin, _("Save To Folder"), args.curr_folder.string());
     if (not args.curr_file_name.empty()) {
         chooser->set_current_name(args.curr_file_name.string());
     }

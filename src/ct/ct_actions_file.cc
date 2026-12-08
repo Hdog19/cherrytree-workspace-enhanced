@@ -174,7 +174,28 @@ void CtActions::folder_open()
 
     if (folder_path.empty()) return;
 
-    _pCtMainWin->file_open(folder_path, ""/*node*/, ""/*anchor*/);
+    // an instance is a folder holding the .ctb document: prefer opening that document.
+    // fall back to opening the folder itself (multi-file storage) when no .ctb is found.
+    std::string doc_to_open = folder_path;
+    if (fs::is_directory(folder_path)) {
+        std::string same_name_doc;
+        std::string any_doc;
+        const std::string folder_name = fs::path{folder_path}.filename().string();
+        for (const auto& entry_str : fs::get_dir_entries(folder_path)) {
+            const fs::path entry{entry_str};
+            if (not fs::is_regular_file(entry)) continue;
+            const std::string ext = entry.extension();
+            if (ext == ".ctb" or ext == ".ctx" or ext == ".ctd" or ext == ".ctz") {
+                const std::string stem = entry.stem();
+                if (stem == folder_name) { same_name_doc = entry.string(); break; }
+                if (any_doc.empty()) any_doc = entry.string();
+            }
+        }
+        if (not same_name_doc.empty()) doc_to_open = same_name_doc;
+        else if (not any_doc.empty()) doc_to_open = any_doc;
+    }
+
+    _pCtMainWin->file_open(doc_to_open, ""/*node*/, ""/*anchor*/);
 }
 
 void CtActions::file_open()
