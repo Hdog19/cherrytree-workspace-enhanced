@@ -83,6 +83,7 @@ public:
     std::vector<gint64>                         workspaceNoteShortcuts;
     bool                                        rightSidebarVisible{true};
     int                                         rightSidebarWidth{280};
+    int                                         workspaceViewMode{0}; // file panel view: 0=details,1=small,2=medium,3=large,4=extra-large
     std::string                                 linkType{CtConst::LINK_TYPE_WEBS};
 #if defined(_WIN32) || defined(__APPLE__)
     // in windows when you click on the taskbar it doesn't minimise correctly with menubarInTitlebar

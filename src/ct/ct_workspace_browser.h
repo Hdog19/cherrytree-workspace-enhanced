@@ -73,7 +73,7 @@ protected:
     bool        _on_list_key_press(GdkEventKey* pEvent);
     void        _show_list_menu(GdkEventButton* pEvent, const std::vector<std::string>& selPaths);
     // explorer-like view modes
-    enum class ViewMode { Details, LargeIcons, ExtraLargeIcons };
+    enum class ViewMode { Details, SmallIcons, MediumIcons, LargeIcons, ExtraLargeIcons };
     void        _set_view_mode(ViewMode mode);
     int         _view_icon_size() const;
     Glib::RefPtr<Gdk::Pixbuf> _entry_pixbuf(const std::string& path, bool isDir);

@@ -255,6 +255,7 @@ void CtConfig::_populate_keyfile_from_data()
     _uKeyFile->set_boolean(_currentGroup, "vte_visible", vteVisible);
     _uKeyFile->set_boolean(_currentGroup, "right_sidebar_visible", rightSidebarVisible);
     _uKeyFile->set_integer(_currentGroup, "right_sidebar_width", rightSidebarWidth);
+    _uKeyFile->set_integer(_currentGroup, "workspace_view_mode", workspaceViewMode);
     _uKeyFile->set_boolean(_currentGroup, "menubar_visible", menubarVisible);
     _uKeyFile->set_string(_currentGroup, "pick_dir_import", pickDirImport);
     _uKeyFile->set_string(_currentGroup, "pick_dir_export", pickDirExport);
@@ -593,6 +594,7 @@ void CtConfig::_populate_data_from_keyfile()
     _populate_bool_from_keyfile("vte_visible", &vteVisible);
     _populate_bool_from_keyfile("right_sidebar_visible", &rightSidebarVisible);
     _populate_int_from_keyfile("right_sidebar_width", &rightSidebarWidth);
+    _populate_int_from_keyfile("workspace_view_mode", &workspaceViewMode);
     _populate_bool_from_keyfile("menubar_visible", &menubarVisible);
     if (savedFromPyGtk) {
         CtRecentDocRestore recentDocRestore;
