@@ -443,6 +443,15 @@ void CtMainWin::emit_app_new_instance()
     #endif
 }
 
+void CtMainWin::emit_app_new_instance_with_file(const std::string& filepath)
+{
+    #if GTKMM_MAJOR_VERSION >= 4
+    for (auto& f : signal_app_new_instance_with_file) f(filepath);
+    #else
+    signal_app_new_instance_with_file.emit(filepath);
+    #endif
+}
+
 void CtMainWin::emit_app_show_hide_main_win()
 {
     #if GTKMM_MAJOR_VERSION >= 4
@@ -523,6 +532,15 @@ void CtMainWin::connect_app_new_instance(const std::function<void()>& cb)
     signal_app_new_instance.push_back(cb);
     #else
     signal_app_new_instance.connect(sigc::slot<void>(cb));
+    #endif
+}
+
+void CtMainWin::connect_app_new_instance_with_file(const std::function<void(const std::string&)>& cb)
+{
+    #if GTKMM_MAJOR_VERSION >= 4
+    signal_app_new_instance_with_file.push_back(cb);
+    #else
+    signal_app_new_instance_with_file.connect(sigc::slot<void, std::string>(cb));
     #endif
 }
 

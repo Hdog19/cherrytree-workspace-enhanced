@@ -106,6 +106,7 @@ private:
 public:
     // file actions
     void file_new();
+    void file_new_with_folder(const std::string& folder); // create the instance inside an already chosen folder
     void file_open();
     void folder_open();
     void file_save();

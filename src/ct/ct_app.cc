@@ -438,6 +438,13 @@ CtMainWin* CtApp::_create_window(const bool no_gui)
         win->present(); // explicitly show it because it can be hidden by start in systray
         win->maybe_show_start_dialog();
     });
+    pCtMainWin->connect_app_new_instance_with_file([this](const std::string& filepath) {
+        auto win = _create_window();
+        win->present();
+        // a fresh instance starts with one root note, then saves into its own folder
+        win->get_ct_actions()->node_add();
+        win->file_save_as(filepath, CtDocType::SQLite, "");
+    });
     pCtMainWin->connect_app_apply_for_each_window([this](std::function<void(CtMainWin*)> callback) {
         for (Gtk::Window* pWin : get_windows()) {
             if (CtMainWin* pCtMainWin = dynamic_cast<CtMainWin*>(pWin)) {

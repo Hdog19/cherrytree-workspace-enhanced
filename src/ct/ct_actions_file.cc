@@ -56,7 +56,35 @@ void CtActions::_file_save(bool need_vacuum)
 
 void CtActions::file_new()
 {
-    _pCtMainWin->emit_app_new_instance();
+    // new instance = new root folder chosen by the user, with the instance document inside it
+    CtDialogs::CtFileSelectArgs args{};
+    const std::string currDoc = _pCtMainWin->get_ct_storage()->get_file_path().string();
+    if (not currDoc.empty()) {
+        args.curr_folder = fs::path{currDoc}.parent_path();
+    }
+    const std::string folder = CtDialogs::folder_save_as_dialog(_pCtMainWin, args);
+    if (folder.empty()) {
+        return;
+    }
+    file_new_with_folder(folder);
+}
+
+void CtActions::file_new_with_folder(const std::string& folder)
+{
+    const int mkdirRc = g_mkdir_with_parents(folder.c_str(), 0755);
+    if (mkdirRc != 0) {
+        CtDialogs::error_dialog(str::format(_("Cannot create folder: %s"), str::xml_escape(folder)), *_pCtMainWin);
+        return;
+    }
+    // instance file lives in its own folder, named after the folder
+    const std::string instanceName = Glib::path_get_basename(folder);
+    const std::string docPath = Glib::build_filename(folder, instanceName + CtConst::CHAR_DOT + "ctb");
+    const bool docExists = Glib::file_test(docPath, Glib::FILE_TEST_EXISTS);
+    if (docExists) {
+        CtDialogs::error_dialog(str::format(_("File already exists: %s"), str::xml_escape(docPath)), *_pCtMainWin);
+        return;
+    }
+    _pCtMainWin->emit_app_new_instance_with_file(docPath);
 }
 
 // Save the file

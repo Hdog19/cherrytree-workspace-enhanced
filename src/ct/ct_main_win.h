@@ -443,6 +443,7 @@ public:
     // Unified signals for GTK3/GTK4
 #if GTKMM_MAJOR_VERSION < 4
     sigc::signal<void>             signal_app_new_instance;
+    sigc::signal<void, std::string> signal_app_new_instance_with_file;
     sigc::signal<void>             signal_app_show_hide_main_win;
     sigc::signal<void>             signal_app_tree_node_copy;
     sigc::signal<void>             signal_app_tree_node_paste;
@@ -451,6 +452,7 @@ public:
     sigc::signal<void, CtMainWin*> signal_app_quit_window;
 #else
     std::vector<std::function<void()>>             signal_app_new_instance;
+    std::vector<std::function<void(const std::string&)>> signal_app_new_instance_with_file;
     std::vector<std::function<void()>>             signal_app_show_hide_main_win;
     std::vector<std::function<void()>>             signal_app_tree_node_copy;
     std::vector<std::function<void()>>             signal_app_tree_node_paste;
@@ -463,6 +465,7 @@ public:
     // Helper wrappers to emit/connect signals from translation units that
     // don't include the full sigc++ definitions (avoids incomplete-type issues).
     void emit_app_new_instance();
+    void emit_app_new_instance_with_file(const std::string& filepath);
     void emit_app_show_hide_main_win();
     void emit_app_tree_node_copy();
     void emit_app_tree_node_paste();
@@ -473,6 +476,7 @@ public:
     void emit_app_quit_window(CtMainWin* pWin);
 
     void connect_app_new_instance(const std::function<void()>& cb);
+    void connect_app_new_instance_with_file(const std::function<void(const std::string&)>& cb);
     void connect_app_apply_for_each_window(const std::function<void(std::function<void(CtMainWin*)>)>& cb);
     void connect_app_quit_or_hide_window(const std::function<void(CtMainWin*)>& cb);
     void connect_app_quit_window(const std::function<void(CtMainWin*)>& cb);
