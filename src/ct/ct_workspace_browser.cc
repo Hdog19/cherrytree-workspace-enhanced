@@ -540,10 +540,10 @@ void CtWorkspaceBrowser::_hover_paint(Gtk::CellRenderer* pRenderer, const Gtk::T
 int CtWorkspaceBrowser::_view_icon_size() const
 {
     switch (_viewMode) {
-        case ViewMode::SmallIcons:      return 32;
-        case ViewMode::MediumIcons:     return 48;
-        case ViewMode::LargeIcons:      return 96;
-        case ViewMode::ExtraLargeIcons: return 160;
+        case ViewMode::SmallIcons:      return 40;
+        case ViewMode::MediumIcons:     return 64;
+        case ViewMode::LargeIcons:      return 112;
+        case ViewMode::ExtraLargeIcons: return 192;
         default:                        return 16;
     }
 }
@@ -567,10 +567,10 @@ void CtWorkspaceBrowser::_apply_view_to_stack()
     _viewStack.set_visible_child("icons");
     int itemWidth = 96;
     switch (_viewMode) {
-        case ViewMode::SmallIcons:      itemWidth = 84;  break;
-        case ViewMode::MediumIcons:     itemWidth = 118; break;
-        case ViewMode::LargeIcons:      itemWidth = 168; break;
-        case ViewMode::ExtraLargeIcons: itemWidth = 236; break;
+        case ViewMode::SmallIcons:      itemWidth = 100; break;
+        case ViewMode::MediumIcons:     itemWidth = 140; break;
+        case ViewMode::LargeIcons:      itemWidth = 190; break;
+        case ViewMode::ExtraLargeIcons: itemWidth = 270; break;
         default: break;
     }
     const int iconSize = _view_icon_size();
