@@ -497,7 +497,6 @@ private:
     Gtk::TreeModel::iterator _mirror_find_node_by_chain(const std::vector<Glib::ustring>& chain);
     std::vector<Glib::ustring> _mirror_chain_from_path(const std::string& fsPath);
     std::string _mirror_mount_root() const;
-    void _export_node_contents_mirror(); // mirror node contents into <doc>.cherry/content/
     bool _mirrorBusy{false};
     void _on_dispatcher_error_msg();
 };
