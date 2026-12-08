@@ -28,7 +28,9 @@
 #include "ct_logging.h"
 #include "ct_storage_control.h"
 #include "ct_storage_multifile.h"
+#include "ct_misc_utils.h"
 #include <regex>
+#include <cmath>
 
 CtImage::CtImage(CtMainWin* pCtMainWin,
                  const std::string& rawBlob,
@@ -97,6 +99,100 @@ CtImage::CtImage(CtMainWin* pCtMainWin,
 void CtImage::save(const fs::path& file_name, const Glib::ustring& type)
 {
     _rPixbuf->save(file_name.string(), type);
+}
+
+// progressive halving keeps big downscales from aliasing
+static Glib::RefPtr<Gdk::Pixbuf> _img_shrink(const Glib::RefPtr<Gdk::Pixbuf>& src, const int dw, const int dh)
+{
+    Glib::RefPtr<Gdk::Pixbuf> cur = src;
+    while (cur->get_width() >= dw * 2 and cur->get_height() >= dh * 2) {
+        cur = cur->scale_simple(std::max(1, cur->get_width() / 2), std::max(1, cur->get_height() / 2), Gdk::INTERP_HYPER);
+    }
+    if (cur->get_width() != dw or cur->get_height() != dh) {
+        cur = cur->scale_simple(dw, dh, Gdk::INTERP_HYPER);
+    }
+    return cur;
+}
+
+// word-processor behaviour: the image never exceeds the text column width,
+// the height follows the original aspect ratio so text keeps a readable flow
+void CtImage::apply_width_height(const int parentTextWidth)
+{
+    if (not _rPixbuf) {
+        return;
+    }
+    const int origW = _rPixbuf->get_width();
+    const int origH = _rPixbuf->get_height();
+    if (origW <= 0 or origH <= 0) {
+        return;
+    }
+    int maxW = parentTextWidth > 0 ? parentTextWidth - 20 : 800;
+    if (maxW < 120) {
+        maxW = 120;
+    }
+    // small images keep their natural size, only oversized ones are scaled down
+    const int targetW = std::min(origW, maxW);
+    if (targetW == _dispWidth) {
+        return;
+    }
+    _dispWidth = targetW;
+    if (targetW >= origW) {
+        _image.set(_rPixbuf);
+    }
+    else {
+        const int targetH = std::max(1, (int)std::lround((double)origH * targetW / origW));
+        _image.set(_img_shrink(_rPixbuf, targetW, targetH));
+    }
+    _image.queue_resize();
+}
+
+// double click preview: fit the original image into most of the screen
+void CtImage::show_preview()
+{
+    if (not _rPixbuf or not _pCtMainWin) {
+        return;
+    }
+    const int origW = _rPixbuf->get_width();
+    const int origH = _rPixbuf->get_height();
+    if (origW <= 0 or origH <= 0) {
+        return;
+    }
+    int maxW = 900;
+    int maxH = 640;
+#if GTKMM_MAJOR_VERSION < 4
+    if (auto rScreen = _pCtMainWin->get_screen()) {
+        const int monNum = rScreen->get_monitor_at_window(_pCtMainWin->get_window());
+        GdkRectangle workarea{0, 0, 0, 0};
+        gdk_screen_get_monitor_workarea(rScreen->gobj(), monNum, &workarea);
+        if (workarea.width > 200 and workarea.height > 200) {
+            // leave room for the dialog decorations and the button row
+            maxW = std::max(320, workarea.width - 80);
+            maxH = std::max(240, workarea.height - 140);
+        }
+    }
+#endif
+    const double scale = std::min(1.0, std::min((double)maxW / origW, (double)maxH / origH));
+    Glib::RefPtr<Gdk::Pixbuf> rShow = _rPixbuf;
+    int showW = origW;
+    int showH = origH;
+    if (scale < 1.0) {
+        showW = std::max(1, (int)std::lround(origW * scale));
+        showH = std::max(1, (int)std::lround(origH * scale));
+        rShow = _img_shrink(_rPixbuf, showW, showH);
+    }
+    const Glib::ustring title = fmt::format("{} - {}x{}", _("Image Preview"), origW, origH);
+#if GTKMM_MAJOR_VERSION < 4
+    Gtk::Dialog dialog{title, *_pCtMainWin, Gtk::DialogFlags::DIALOG_DESTROY_WITH_PARENT};
+    CtMiscUtil::dialog_add_button(&dialog, _("Close"), Gtk::RESPONSE_CLOSE, "ct_done");
+    dialog.set_position(Gtk::WindowPosition::WIN_POS_CENTER_ON_PARENT);
+    Gtk::Box* pContentArea = dialog.get_content_area();
+    pContentArea->set_border_width(4);
+    Gtk::Image image{rShow};
+    pContentArea->pack_start(image, true, true, 0);
+    pContentArea->show_all();
+    dialog.run();
+    dialog.hide();
+#endif
 }
 
 CtImagePng::CtImagePng(CtMainWin* pCtMainWin,
@@ -222,7 +318,7 @@ bool CtImagePng::_on_button_press_event(GdkEventButton* event)
                 _pCtMainWin->get_ct_actions()->link_clicked(_link, event->button == 2);
             }
             else {
-                _pCtMainWin->get_ct_actions()->image_edit();
+                show_preview();
             }
         }
         else if (not _pCtConfig->doubleClickLink and not _link.empty()) {

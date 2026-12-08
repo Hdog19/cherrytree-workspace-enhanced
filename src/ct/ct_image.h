@@ -47,16 +47,18 @@ public:
             const std::string& justification);
     ~CtImage() override {}
 
-    void apply_width_height(const int /*parentTextWidth*/) override {}
+    void apply_width_height(const int parentTextWidth) override;
     void apply_syntax_highlighting(const bool /*forceReApply*/) override {}
     void set_modified_false() override {}
 
     void save(const fs::path& file_name, const Glib::ustring& type);
     Glib::RefPtr<Gdk::Pixbuf> get_pixbuf() const { return _rPixbuf; }
+    void show_preview();
 
 protected:
     Gtk::Image _image;
     Glib::RefPtr<Gdk::Pixbuf> _rPixbuf;
+    int _dispWidth{-1}; // width of the currently displayed (scaled) pixbuf
 };
 
 class CtImagePng : public CtImage
