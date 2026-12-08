@@ -23,6 +23,7 @@
 
 #include "ct_dialogs.h"
 #include "ct_main_win.h"
+#include <glib/gstdio.h>
 
 namespace {
 
@@ -838,11 +839,31 @@ std::string CtDialogs::folder_save_as_dialog(Gtk::Window* pParentWin, const CtFi
     }
     return Gtk::ResponseType::ACCEPT == _run_dialog_blocking(chooser) ? _get_chooser_selected_path(chooser) : std::string{};
 #else
-    // GTK4 minimal: use SELECT_FOLDER instead of create folder
-    auto chooser = std::make_unique<Gtk::FileChooserDialog>(*pParentWin, _("Save To Folder"), Gtk::FILE_CHOOSER_ACTION_CREATE_FOLDER);
+    // SELECT_FOLDER + create_folders shows GTK's native "New Folder" button
+    auto chooser = std::make_unique<Gtk::FileChooserDialog>(*pParentWin, _("Save To Folder"), Gtk::FILE_CHOOSER_ACTION_SELECT_FOLDER);
+    chooser->set_create_folders(true);
     (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Cancel"), Gtk::RESPONSE_CANCEL, "ct_cancel");
     (void)CtMiscUtil::dialog_add_button(chooser.get(), _("Save"), Gtk::RESPONSE_ACCEPT, "ct_save-as");
     chooser->property_destroy_with_parent() = true;
+    // explicit "New Folder" button: create a folder in the current dir and enter it
+    auto newFolderBtn = Gtk::manage(new Gtk::Button(_("New Folder")));
+    Gtk::FileChooserDialog* pChooser = chooser.get();
+    newFolderBtn->signal_clicked().connect([pChooser, pParentWin]() {
+        CtDialogTextEntry dlg(_("New Folder"), false, pParentWin);
+        if (dlg.run() != Gtk::RESPONSE_OK) return;
+        const Glib::ustring name = dlg.get_entry_text();
+        if (name.empty()) return;
+        const std::string parent = pChooser->get_current_folder();
+        if (not Glib::file_test(parent, Glib::FILE_TEST_IS_DIR)) return;
+        const std::string path = Glib::build_filename(parent, name.raw());
+        if (Glib::file_test(path, Glib::FILE_TEST_EXISTS)) {
+            CtDialogs::error_dialog(_("A file or folder with that name already exists"), *pParentWin);
+            return;
+        }
+        if (g_mkdir(path.c_str(), 0755) == 0) pChooser->set_current_folder(path);
+    });
+    chooser->get_content_area()->pack_end(*newFolderBtn, false, false, 0);
+    chooser->show_all_children();
     //chooser->set_do_overwrite_confirmation(true); unfortunately works only with Gtk::FILE_CHOOSER_ACTION_SAVE
     if (args.curr_folder.empty() or not fs::is_directory(args.curr_folder)) {
         chooser->set_current_folder(g_get_home_dir());
