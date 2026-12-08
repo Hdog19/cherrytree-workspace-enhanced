@@ -224,13 +224,16 @@ CtMainWin::CtMainWin(bool                            no_gui,
     _hPaned.set_wide_handle(false);
     _vPaned.set_wide_handle(false);
 #endif
-    // initial three-column proportions: editor gets 2/3 of (editor + files).
-    // applies once on first mapping; afterwards the user's dragged positions survive
+    // initial three-column split: the file panel takes the configured sidebar width
+    // (never squeezing below 260px) so icon tiles are not squashed on first launch
     _hPanedFiles.signal_map().connect([this]() {
         Glib::signal_idle().connect([this]() -> bool {
             const int w = _hPanedFiles.get_allocated_width();
             if (w > 200) {
-                _hPanedFiles.set_position(w * 2 / 3);
+                int side = get_ct_config()->rightSidebarWidth;
+                if (side < 240) side = std::min(360, std::max(260, w / 3));
+                if (side > w - 240) side = std::max(200, w - 240);
+                _hPanedFiles.set_position(w - side);
             }
             return false;
         });

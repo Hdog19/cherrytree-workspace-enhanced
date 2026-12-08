@@ -585,6 +585,19 @@ void CtWorkspaceBrowser::_apply_view_to_stack()
     }
 }
 
+// progressive halving keeps big downscales from aliasing into mush
+static Glib::RefPtr<Gdk::Pixbuf> shrink_smooth(const Glib::RefPtr<Gdk::Pixbuf>& src, int dw, int dh)
+{
+    Glib::RefPtr<Gdk::Pixbuf> cur = src;
+    while (cur->get_width() >= dw * 2 and cur->get_height() >= dh * 2) {
+        cur = cur->scale_simple(std::max(1, cur->get_width() / 2), std::max(1, cur->get_height() / 2), Gdk::INTERP_HYPER);
+    }
+    if (cur->get_width() != dw or cur->get_height() != dh) {
+        cur = cur->scale_simple(dw, dh, Gdk::INTERP_HYPER);
+    }
+    return cur;
+}
+
 Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_entry_pixbuf(const std::string& path, bool isDir)
 {
     const int size = _view_icon_size();
@@ -615,18 +628,27 @@ Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_fit_portrait(const Glib::RefPtr<G
         return src;
     }
     double scale = std::min((double)boxW / sw, (double)boxH / sh);
-    if (scale > 4.0) {
-        scale = 4.0; // do not blow tiny bitmaps up beyond recognition
+    if (scale > 2.0) {
+        scale = 2.0; // never blow a small icon up into a blurry mess
     }
     const int dw = std::max(1, (int)std::lround(sw * scale));
     const int dh = std::max(1, (int)std::lround(sh * scale));
-    Glib::RefPtr<Gdk::Pixbuf> scaled = (dw == sw and dh == sh)
-        ? src : src->scale_simple(dw, dh, Gdk::INTERP_BILINEAR);
+    Glib::RefPtr<Gdk::Pixbuf> scaled;
+    if (dw < sw and dh < sh) {
+        scaled = shrink_smooth(src, dw, dh);
+    }
+    else if (dw != sw or dh != sh) {
+        scaled = src->scale_simple(dw, dh, Gdk::INTERP_BILINEAR);
+    }
+    else {
+        scaled = src;
+    }
+    // opaque white card keeps thumbnails readable on dark themes
     Glib::RefPtr<Gdk::Pixbuf> canvas = Gdk::Pixbuf::create(Gdk::COLORSPACE_RGB, true, 8, boxW, boxH);
     if (not canvas) {
         return scaled;
     }
-    canvas->fill(0x00000000);
+    canvas->fill(0xffffffff);
     const int ox = (boxW - dw) / 2;
     const int oy = (boxH - dh) / 2;
     scaled->composite(canvas, ox, oy, dw, dh, ox, oy, 1.0, 1.0, Gdk::INTERP_BILINEAR, 255);
@@ -635,18 +657,34 @@ Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_fit_portrait(const Glib::RefPtr<G
 
 Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_load_thumbnail(const std::string& path, int maxW, int maxH)
 {
+    const int bound = std::max(1, std::max(maxW, maxH) * 2);
+    Glib::RefPtr<Gdk::Pixbuf> rPix;
+    // GdkPixbuf handles UTF-8 paths on Windows and scales while decoding, so huge
+    // screenshots stay cheap to read
     try {
-        std::ifstream ifs{path, std::ios::binary};
-        std::string data{std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>()};
-        auto loader = Gdk::PixbufLoader::create();
-        loader->set_size(std::max(1, maxW), std::max(1, maxH));
-        loader->write(reinterpret_cast<const guint8*>(data.data()), data.size());
-        loader->close();
-        return loader->get_pixbuf();
+        rPix = Gdk::Pixbuf::create_from_file(path, bound, bound);
     }
     catch (...) {
-        return Glib::RefPtr<Gdk::Pixbuf>{};
+        rPix.clear();
     }
+    if (not rPix) {
+        // fallback: manual loader for formats that ignore the size hint
+        try {
+            std::ifstream ifs{path, std::ios::binary};
+            std::string data{std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>()};
+            if (not data.empty()) {
+                auto loader = Gdk::PixbufLoader::create();
+                loader->set_size(bound, bound);
+                loader->write(reinterpret_cast<const guint8*>(data.data()), data.size());
+                loader->close();
+                rPix = loader->get_pixbuf();
+            }
+        }
+        catch (...) {
+            rPix.clear();
+        }
+    }
+    return rPix;
 }
 
 // ---- icons view events ----------------------------------------------------
