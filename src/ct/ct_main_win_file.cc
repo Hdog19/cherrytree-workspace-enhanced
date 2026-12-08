@@ -25,6 +25,9 @@
 #include "ct_actions.h"
 #include "ct_storage_control.h"
 #include <glib/gstdio.h>
+#include "ct_export2html.h"
+#include <set>
+#include <map>
 
 void CtMainWin::window_title_update(std::optional<bool> saveNeeded)
 {
@@ -366,6 +369,64 @@ bool CtMainWin::file_save_ask_user()
     return true;
 }
 
+// ---- content mirror: .ctb stays authoritative, files are a readable snapshot ----
+static std::string _mirror_ext_for_syntax(const std::string& syntax)
+{
+    if (syntax == CtConst::RICH_TEXT_ID) return "html";
+    if (syntax == CtConst::PLAIN_TEXT_ID) return "txt";
+    static const std::map<std::string, std::string> extMap{
+        {"python", "py"}, {"cpp", "cpp"}, {"c", "c"}, {"javascript", "js"}, {"typescript", "ts"},
+        {"html", "html"}, {"xml", "xml"}, {"json", "json"}, {"markdown", "md"}, {"sql", "sql"},
+        {"bash", "sh"}, {"sh", "sh"}, {"ruby", "rb"}, {"java", "java"}, {"rust", "rs"},
+        {"go", "go"}, {"php", "php"}, {"css", "css"}, {"yaml", "yaml"}, {"ini", "ini"},
+        {"lua", "lua"}, {"perl", "pl"}, {"swift", "swift"}, {"kotlin", "kt"}, {"scala", "scala"}
+    };
+    const auto it = extMap.find(syntax);
+    return it != extMap.end() ? it->second : syntax;
+}
+
+static void _mirror_save_file(const std::string& path, const Glib::ustring& content)
+{
+    GError* pError{nullptr};
+    if (not g_file_set_contents(path.c_str(), content.c_str(), (gssize)content.bytes(), &pError)) {
+        spdlog::warn("content mirror: cannot write {}: {}", path, pError ? pError->message : "unknown");
+        if (pError) g_error_free(pError);
+    }
+}
+
+void CtMainWin::_export_node_contents_mirror()
+{
+    if (not _uCtStorage or _uCtStorage->get_file_path().empty()) return;
+    const fs::path docPath = _uCtStorage->get_file_path();
+    const fs::path dataDir = docPath.parent_path() / (docPath.stem() + ".cherry") / "content";
+    if (g_mkdir_with_parents(dataDir.c_str(), 0755) != 0) {
+        spdlog::warn("content mirror: cannot create {}", dataDir.string());
+        return;
+    }
+    std::set<std::string> validNames;
+    std::function<void(Gtk::TreeModel::iterator)> walk = [&](Gtk::TreeModel::iterator iter) {
+        CtTreeIter node = get_tree_store().to_ct_tree_iter(iter);
+        const std::string syntax = node.get_node_syntax_highlighting();
+        Glib::ustring content;
+        if (syntax == CtConst::RICH_TEXT_ID) {
+            const Glib::ustring body = CtExport2Html::html_process_slot(_pCtConfig, this, 0, -1, node.get_node_text_buffer(), false);
+            content = "<html><head><meta charset=\"utf-8\"></head><body>" + body + "</body></html>";
+        }
+        else {
+            content = node.get_node_text_buffer()->get_text();
+        }
+        const std::string name = std::to_string(node.get_node_id()) + "." + _mirror_ext_for_syntax(syntax);
+        validNames.insert(name);
+        _mirror_save_file((dataDir / name).string(), content);
+        for (Gtk::TreeModel::iterator child = iter->children().begin(); child; ++child) walk(child);
+    };
+    for (Gtk::TreeModel::iterator iter = get_tree_store().get_iter_first(); iter; ++iter) walk(iter);
+    // remove stale mirrors of deleted nodes
+    Glib::Dir dir(dataDir.string());
+    for (const Glib::ustring& name : dir) {
+        if (validNames.count(name) == 0) g_unlink((dataDir / name).string().c_str());
+    }
+}
 bool CtMainWin::file_save(const bool need_vacuum)
 {
     resetAutoSaveCounter();
@@ -386,6 +447,7 @@ bool CtMainWin::file_save(const bool need_vacuum)
     Glib::ustring error;
     if (_uCtStorage->save(need_vacuum, error)) {
         update_window_save_not_needed();
+        _export_node_contents_mirror();
         _ctStateMachine.update_state();
         return true;
     }
@@ -432,6 +494,7 @@ void CtMainWin::file_save_as(const std::string& new_filepath,
     new_storage.reset();               // we don't need it
     update_window_save_not_needed();   // remove asking to save when we close the old file
     file_open(new_filepath, ""/*node*/, ""/*anchor*/, password);
+    _export_node_contents_mirror();
 }
 
 void CtMainWin::file_autosave_restart()
