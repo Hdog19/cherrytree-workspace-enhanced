@@ -368,8 +368,8 @@ Gtk::TreeModel::iterator CtActions::_node_add_with_data(Gtk::TreeModel::iterator
     ct_treestore.update_node_aux_icon(nodeCtIter);
     _pCtMainWin->get_tree_view().set_cursor_safe(nodeIter);
     _pCtMainWin->get_text_view().mm().grab_focus();
-    // folders are no longer created for every node up-front; a node gets a
-    // folder only once the user actually puts files in it
+    // every node owns a folder, so create it as soon as the node exists
+    _pCtMainWin->mirror_create_folder_from_node(nodeIter); // notebook <-> workspace mirror link
     return nodeIter;
 }
 
