@@ -282,7 +282,6 @@ public:
     void resetAutoSaveCounter() { if (_autoSaveCounter) { _autoSaveCounter = 0; spdlog::debug("autoSaveCounter->0"); } }
 
 private:
-    void _build_quick_actions_in(Gtk::Box& box);
 
 #if GTKMM_MAJOR_VERSION < 4
     bool _on_window_key_press_event(GdkEventKey* event);
@@ -375,6 +374,7 @@ private:
     Gtk::Paned                   _hPaned{Gtk::ORIENTATION_HORIZONTAL};
     Gtk::Paned                   _vPaned{Gtk::ORIENTATION_VERTICAL};
     Gtk::HeaderBar*              _pHeaderBar{nullptr};
+    Gtk::Label*                  _pHeaderTitleLabel{nullptr};
     Gtk::Box*                    _pQuickActionsBox{nullptr};
     #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     Gtk::MenuBar*                _pMenuBar{nullptr};
