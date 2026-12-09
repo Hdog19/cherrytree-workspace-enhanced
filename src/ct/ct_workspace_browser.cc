@@ -813,6 +813,7 @@ void CtWorkspaceBrowser::_show_list_menu(GdkEventButton* pEvent, const std::vect
     addMenuItem("删除（Del）", [this, selPaths]() { delete_paths(selPaths); }, hasSel);
     addSeparator();
     addMenuItem("刷新", [this]() { refresh(); });
+    addMenuItem("关闭文件夹", [this]() { close_folder(); }, not _currPath.empty());
     // view modes, like the explorer's View menu
     Gtk::Menu* pViewMenu = Gtk::manage(new Gtk::Menu{});
     auto addViewMode = [this, pViewMenu](const char* label, ViewMode mode) {
@@ -837,6 +838,22 @@ void CtWorkspaceBrowser::_show_list_menu(GdkEventButton* pEvent, const std::vect
 #else
     pMenu->popup_at_pointer(reinterpret_cast<const GdkEvent*>(pEvent));
 #endif
+}
+
+void CtWorkspaceBrowser::close_folder()
+{
+    if (_currPath.empty()) {
+        return;
+    }
+    // drop the browsing state and the rendered entries, then hide the whole
+    // file column (re-opening it reloads the instance root from scratch)
+    _currPath.clear();
+    _currIsDir = true;
+    _rListStore->clear();
+    _clear_details();
+    if (_pCtMainWin) {
+        _pCtMainWin->show_hide_right_sidebar(false);
+    }
 }
 
 std::string CtWorkspaceBrowser::current_dir() const

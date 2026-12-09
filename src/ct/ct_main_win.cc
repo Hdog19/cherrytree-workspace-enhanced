@@ -939,7 +939,6 @@ void CtMainWin::update_theme()
             /* hairline dividers between regions */
             menubar { border-bottom: none; }
             #MenuBarRow { background-color: #1e1e1e; border-bottom: 1px solid #4a4a4a; }
-            .ct-welcome { background-color: #1e1e1e; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; padding: 0px; min-height: 0; }
             toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
@@ -1005,7 +1004,6 @@ void CtMainWin::update_theme()
             headerbar, .titlebar { box-shadow: none; }
             menubar { border-bottom: none; }
             #MenuBarRow { background-color: #f3f4f6; border-bottom: 1px solid #b8bec7; }
-            .ct-welcome { background-color: #ffffff; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #b8bec7; padding: 0px; min-height: 0; }
             toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
