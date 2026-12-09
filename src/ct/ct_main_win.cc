@@ -250,8 +250,6 @@ CtMainWin::CtMainWin(bool                            no_gui,
     _vPaned.set_end_child(_hBoxVte);
     _vPaned.set_expand(true);
     #endif
-    _vPaned.property_wide_handle() = true;
-
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     _pMenuBar = _uCtMenu->build_menubar();
     _pMenuBar->set_name("MenuBar");
@@ -936,21 +934,21 @@ void CtMainWin::update_theme()
             textview border { background-color: transparent; border: none; }
             headerbar, .titlebar { box-shadow: none; }
             /* hairline dividers between regions */
-            menubar { border-bottom: 1px solid #4a4a4a; }
+            menubar { border-bottom: none; }
             #MenuBarRow { background-color: #1e1e1e; border-bottom: 1px solid #4a4a4a; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; padding: 0px; min-height: 0; }
             toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
-            statusbar, .ct-status-bar { border-top: 1px solid #4a4a4a; }
+            .ct-status-bar { border-top: 1px solid #4a4a4a; }
+            statusbar { border-top: none; }
             notebook > header { border-bottom: 1px solid #4a4a4a; }
             treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #4a4a4a; }
             frame > border { border: 1px solid #4a4a4a; }
-            paned > separator, paned separator { background-color: #4a4a4a; min-width: 1px; min-height: 1px; }
+            paned > separator, paned separator { background-color: #4a4a4a; min-width: 1px; min-height: 1px; padding: 0; margin: 0; border: none; box-shadow: none; }
             separator, menu separator { background-color: #4a4a4a; }
             scrolledwindow, viewport, frame, textview, .ct-view-panel { border: none; }
             toolbar button { box-shadow: none; }
             toolbar separator { background-color: #4a4a4a; min-width: 1px; }
-            paned > separator, paned separator { border: none; box-shadow: none; }
             entry, spinbutton, .entry { border: 1px solid #4a4a4a; border-radius: 2px; }
             /* two-level text contrast: main text bright, secondary text grey */
             label, menubar > menuitem, menu > menuitem, button, toolbar button,
@@ -1001,17 +999,18 @@ void CtMainWin::update_theme()
             .ct-view-panel, textview { background-color: #1e1e1e; color: #cccccc; background-image: none; }
             textview border { background-color: transparent; border: none; }
             headerbar, .titlebar { box-shadow: none; }
-            menubar { border-bottom: 1px solid #b8bec7; }
+            menubar { border-bottom: none; }
             #MenuBarRow { background-color: #f3f4f6; border-bottom: 1px solid #b8bec7; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #b8bec7; padding: 0px; min-height: 0; }
             toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
-            statusbar, .ct-status-bar { border-top: 1px solid #b8bec7; }
+            .ct-status-bar { border-top: 1px solid #b8bec7; }
+            statusbar { border-top: none; }
             notebook > header { border-bottom: 1px solid #b8bec7; }
             treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #b8bec7; }
             frame > border { border: 1px solid #b8bec7; }
             paned > separator, paned.wide > separator, paned.vertical > separator, paned.horizontal > separator {
-                min-width: 3px; min-height: 3px; padding: 0; margin: 0; border: none; box-shadow: none;
+                min-width: 1px; min-height: 1px; padding: 0; margin: 0; border: none; box-shadow: none;
                 background-color: #b8bec7; background-image: none; -gtk-icon-source: none;
             }
             separator, menu separator { background-color: #b8bec7; }
