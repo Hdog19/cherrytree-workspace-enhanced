@@ -298,6 +298,41 @@ CtMainWin::CtMainWin(bool                            no_gui,
     _pPopoverMenuBar4->show();
 #endif
     }
+    // VSCode-like quick layout controls at the very top right of the window
+#if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
+    if (_pHeaderBar) {
+        auto* pQuickBox = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL});
+        _build_quick_actions_in(*pQuickBox);
+        _pQuickActionsBox = pQuickBox;
+        _pHeaderBar->pack_end(*pQuickBox);
+        _pHeaderBar->show_all();
+    }
+    else {
+        auto* pQuickRow = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL});
+        pQuickRow->set_name("QuickActionsBar");
+        _build_quick_actions_in(*pQuickRow);
+        _pQuickActionsBox = pQuickRow;
+        _vboxMain.pack_start(*pQuickRow, false, false);
+        _vboxMain.reorder_child(*pQuickRow, 0);
+        pQuickRow->show_all();
+    }
+#else
+    if (_pHeaderBar) {
+        auto* pQuickBox = Gtk::manage(new Gtk::Box{Gtk::Orientation::HORIZONTAL});
+        _build_quick_actions_in(*pQuickBox);
+        _pQuickActionsBox = pQuickBox;
+        _pHeaderBar->pack_end(*pQuickBox);
+        _pHeaderBar->show();
+    }
+    else {
+        auto* pQuickRow = Gtk::manage(new Gtk::Box{Gtk::Orientation::HORIZONTAL});
+        pQuickRow->set_halign(Gtk::Align::END);
+        _build_quick_actions_in(*pQuickRow);
+        _pQuickActionsBox = pQuickRow;
+        _vboxMain.prepend(*pQuickRow);
+        pQuickRow->show();
+    }
+#endif
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     for (auto pToolbar : _pToolbars) {
         _vboxMain.pack_start(*pToolbar, false, false);
@@ -1543,6 +1578,68 @@ void CtMainWin::menu_set_visible_exit_app(bool visible)
     CtMenu::find_menu_item(_pMenuBar, "exit_app")->set_visible(visible);
 #else
     (void)visible; // systray not supported in GTK4
+#endif
+}
+
+void CtMainWin::_build_quick_actions_in(Gtk::Box& box)
+{
+    box.set_spacing(2);
+    auto add_button = [&box, this](const Glib::ustring& icon, const Glib::ustring& tip, std::function<void()> fn) {
+        auto* pBtn = Gtk::manage(new Gtk::Button{});
+#if GTKMM_MAJOR_VERSION >= 4
+        pBtn->set_icon_name(icon);
+        pBtn->set_has_frame(false);
+#else
+        try {
+            auto pix = Gdk::Pixbuf::create_from_resource("/icons/" + icon + ".svg", 16, 16, false);
+            pBtn->set_image(*Gtk::manage(new Gtk::Image{pix}));
+        }
+        catch (...) {}
+        pBtn->set_relief(Gtk::RELIEF_NONE);
+#endif
+        pBtn->set_tooltip_text(tip);
+        pBtn->signal_clicked().connect(fn);
+        box.pack_start(*pBtn, false, false, 2);
+    };
+    add_button("ct_layout_tree", _("Show/Hide the Note Tree (F9)"), [this]{ get_ct_actions()->toggle_show_hide_tree(); });
+    add_button("ct_layout_files", _("Show/Hide the File Area (Ctrl+B)"), [this]{ get_ct_actions()->toggle_show_hide_right_sidebar(); });
+    add_button("ct_layout_toolbar", _("Show/Hide the Toolbar"), [this]{ get_ct_actions()->toggle_show_hide_toolbars(); });
+    add_button("ct_layout_fit", _("Fit Window to 60% of the Screen"), [this]{ fit_window_to_screen(); });
+}
+
+void CtMainWin::fit_window_to_screen()
+{
+#if GTKMM_MAJOR_VERSION >= 4
+    auto rDisplay = get_display();
+    if (not rDisplay) return;
+    auto rMonitor = rDisplay->get_monitor_at_surface(get_surface());
+    if (not rMonitor) return;
+    const auto workarea = rMonitor->get_workarea();
+    const int x = workarea.get_x();
+    const int y = workarea.get_y();
+    const int availW = workarea.get_width();
+    const int availH = workarea.get_height();
+#else
+    if (is_maximized()) {
+        unmaximize();
+    }
+    auto rScreen = get_screen();
+    GdkRectangle workarea{0, 0, 0, 0};
+    if (rScreen and get_window()) {
+        gdk_screen_get_monitor_workarea(rScreen->gobj(), rScreen->get_monitor_at_window(get_window()), &workarea);
+    }
+    const int x = workarea.x;
+    const int y = workarea.y;
+    const int availW = workarea.width > 0 ? workarea.width : 1024;
+    const int availH = workarea.height > 0 ? workarea.height : 768;
+#endif
+    const int width = std::max(640, (int)(availW * 0.6));
+    const int height = std::max(480, (int)(availH * 0.6));
+#if GTKMM_MAJOR_VERSION >= 4
+    set_default_size(width, height);
+#else
+    resize(width, height);
+    move(x + (availW - width) / 2, y + (availH - height) / 2);
 #endif
 }
 
