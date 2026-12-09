@@ -46,6 +46,9 @@ public:
     CtWorkspaceBrowser(CtMainWin* pCtMainWin);
     virtual ~CtWorkspaceBrowser();
 
+    enum class ViewMode { Details, SmallIcons, MediumIcons, LargeIcons, ExtraLargeIcons };
+    void set_view_mode(ViewMode mode) { _set_view_mode(mode); }
+
     // entry point from the project panel: path = selected folder or file
     void browse_path(const std::string& path, bool isDir);
 
@@ -73,7 +76,6 @@ protected:
     bool        _on_list_key_press(GdkEventKey* pEvent);
     void        _show_list_menu(GdkEventButton* pEvent, const std::vector<std::string>& selPaths);
     // explorer-like view modes
-    enum class ViewMode { Details, SmallIcons, MediumIcons, LargeIcons, ExtraLargeIcons };
     void        _set_view_mode(ViewMode mode);
     int         _view_icon_size() const;
     Glib::RefPtr<Gdk::Pixbuf> _entry_pixbuf(const std::string& path, bool isDir);
