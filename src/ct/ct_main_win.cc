@@ -1455,16 +1455,17 @@ void CtMainWin::maybe_show_start_dialog()
 
     _startDialogShown = true;
     Glib::signal_idle().connect_once([this]() {
-        bool dont_show_again{false};
+        bool recent_removed{false};
         std::string recent_filepath;
         CtDialogs::CtStartDialogAction action = CtDialogs::start_dialog(
             this,
             _pCtConfig->recentDocsFilepaths,
             _pCtConfig->rememberRecentDocs,
             recent_filepath,
-            dont_show_again);
-        if (dont_show_again) {
-            _pCtConfig->showStartDialog = false;
+            recent_removed);
+        if (recent_removed) {
+            _pCtConfig->write_to_file();
+            menu_set_items_recent_documents();
         }
         switch (action) {
             case CtDialogs::CtStartDialogAction::NewDoc:

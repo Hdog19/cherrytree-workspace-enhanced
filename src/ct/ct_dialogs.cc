@@ -100,21 +100,21 @@ struct CtStartDialogColumns : public Gtk::TreeModelColumnRecord
 }
 
 CtDialogs::CtStartDialogAction CtDialogs::start_dialog(CtMainWin* pCtMainWin,
-                                                      const CtRecentDocsFilepaths& recent_docs,
+                                                      CtRecentDocsFilepaths& recent_docs,
                                                       bool remember_recent_docs,
                                                       std::string& recent_filepath,
-                                                      bool& dont_show_again)
+                                                      bool& recent_removed)
 {
     recent_filepath.clear();
-    dont_show_again = false;
+    recent_removed = false;
 
-    Gtk::Dialog dialog(_("Start in CherryTree"), *pCtMainWin);
+    Gtk::Dialog dialog("欢迎使用 CherryTree", *pCtMainWin);
 #if GTKMM_MAJOR_VERSION < 4
     dialog.set_position(Gtk::WindowPosition::WIN_POS_CENTER_ON_PARENT);
 #else
     dialog.set_modal(true);
 #endif
-    dialog.set_default_size(520, 360);
+    dialog.set_default_size(560, 400);
 
     constexpr int RESPONSE_NEW_DOC = 1;
     constexpr int RESPONSE_OPEN_FILE = 2;
@@ -141,19 +141,12 @@ CtDialogs::CtStartDialogAction CtDialogs::start_dialog(CtMainWin* pCtMainWin,
     Gtk::Box* content = dialog.get_content_area();
     Gtk::Box vbox{Gtk::ORIENTATION_VERTICAL, 10};
     Gtk::Label intro_label;
-    intro_label.set_text(_("Create a new document or open an existing one."));
+    intro_label.set_text("打开最近的文档，或新建 / 打开其他文档。");
     intro_label.set_xalign(0.0);
 #if GTKMM_MAJOR_VERSION >= 4
     vbox.append(intro_label);
 #else
     vbox.pack_start(intro_label, false, false);
-#endif
-
-    Gtk::CheckButton dont_show_check(_("Don't show again"));
-#if GTKMM_MAJOR_VERSION >= 4
-    dont_show_check.set_halign(Gtk::Align::START);
-#else
-    dont_show_check.set_halign(Gtk::ALIGN_START);
 #endif
 
     Gtk::ScrolledWindow scrolled_window;
@@ -162,13 +155,25 @@ CtDialogs::CtStartDialogAction CtDialogs::start_dialog(CtMainWin* pCtMainWin,
     CtStartDialogColumns columns;
 
     Gtk::Button* open_recent_button = nullptr;
+    Gtk::Button* remove_recent_button = nullptr;
+    bool removed_any = false;
     if (remember_recent_docs && not recent_docs.empty()) {
-        Gtk::Label recent_label(_("Recent Documents"));
-        recent_label.set_xalign(0.0);
+        auto* pRecentHeader = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL, 6});
+        auto* pRecentLabel = Gtk::manage(new Gtk::Label{_("Recent Documents")});
+        pRecentLabel->set_xalign(0.0);
+        remove_recent_button = Gtk::manage(new Gtk::Button{"从列表中移除"});
+        remove_recent_button->set_tooltip_text("从最近文档列表中移除选中项（不会删除文件）");
+        remove_recent_button->set_sensitive(true);
     #if GTKMM_MAJOR_VERSION >= 4
-        vbox.append(recent_label);
+        remove_recent_button->set_has_frame(false);
+        pRecentLabel->set_hexpand(true);
+        pRecentHeader->append(*pRecentLabel);
+        pRecentHeader->append(*remove_recent_button);
+        vbox.append(*pRecentHeader);
     #else
-        vbox.pack_start(recent_label, false, false);
+        pRecentHeader->pack_start(*pRecentLabel, true, true);
+        pRecentHeader->pack_start(*remove_recent_button, false, false);
+        vbox.pack_start(*pRecentHeader, false, false);
     #endif
 
         recent_model = Gtk::ListStore::create(columns);
@@ -183,6 +188,9 @@ CtDialogs::CtStartDialogAction CtDialogs::start_dialog(CtMainWin* pCtMainWin,
         recent_view.set_headers_visible(true);
         recent_view.append_column(_("Name"), columns.name);
         recent_view.append_column(_("Path"), columns.path);
+        if (recent_model->children().size() > 0) {
+            recent_view.get_selection()->select(recent_model->children().begin());
+        }
     #if GTKMM_MAJOR_VERSION >= 4
         recent_view.get_selection()->set_mode(Gtk::SelectionMode::SINGLE);
     #else
@@ -207,25 +215,62 @@ CtDialogs::CtStartDialogAction CtDialogs::start_dialog(CtMainWin* pCtMainWin,
         if (open_recent_button) {
             open_recent_button->set_sensitive(false);
         }
-        recent_view.get_selection()->signal_changed().connect([&]() {
+        auto remove_selected = [&]() {
+            Gtk::TreeModel::iterator iter = recent_view.get_selection()->get_selected();
+            if (not iter) {
+                // no explicit selection yet: fall back to the first entry
+                if (recent_model->children().empty()) {
+                    return;
+                }
+                iter = recent_model->children().begin();
+            }
+            const Glib::ustring path = (*iter)[columns.path];
+            const std::string pathStr = path.raw();
+            recent_model->erase(iter);
+            recent_docs.remove(fs::path{pathStr});
+            removed_any = true;
+            const bool hasRows = not recent_model->children().empty();
+            if (remove_recent_button) remove_recent_button->set_sensitive(hasRows);
             if (open_recent_button) {
-                open_recent_button->set_sensitive(static_cast<bool>(recent_view.get_selection()->get_selected()));
+                open_recent_button->set_sensitive(hasRows);
+            }
+        };
+        if (remove_recent_button) remove_recent_button->signal_clicked().connect(remove_selected);
+        recent_view.get_selection()->signal_changed().connect([&]() {
+            const bool hasRows = not recent_model->children().empty();
+            if (remove_recent_button) remove_recent_button->set_sensitive(hasRows);
+            if (open_recent_button) {
+                open_recent_button->set_sensitive(hasRows);
             }
         });
+    #if GTKMM_MAJOR_VERSION < 4
+        recent_view.signal_key_press_event().connect([&](GdkEventKey* event) -> bool {
+            if (event->keyval == GDK_KEY_Delete) {
+                remove_selected();
+                return true;
+            }
+            return false;
+        });
+    #endif
         recent_view.signal_row_activated().connect([&](const Gtk::TreeModel::Path&, Gtk::TreeViewColumn*) {
             dialog.response(RESPONSE_OPEN_RECENT);
         });
     }
 
 #if GTKMM_MAJOR_VERSION >= 4
-    vbox.append(dont_show_check);
     content->append(vbox);
     dialog.show();
 #else
-    vbox.pack_start(dont_show_check, false, false);
     content->pack_start(vbox, true, true);
     content->show_all();
 #endif
+    if (recent_model) {
+        Glib::signal_idle().connect_once([&]() {
+            if (recent_model->children().size() > 0) {
+                recent_view.get_selection()->select(Gtk::TreeModel::Path("0"));
+            }
+        });
+    }
 
     CtStartDialogAction action = CtStartDialogAction::None;
 #if GTKMM_MAJOR_VERSION >= 4
@@ -249,9 +294,7 @@ CtDialogs::CtStartDialogAction CtDialogs::start_dialog(CtMainWin* pCtMainWin,
 #else
     response = dialog.run();
 #endif
-    if (dont_show_check.get_active()) {
-        dont_show_again = true;
-    }
+    recent_removed = removed_any;
 
     switch (response) {
         case RESPONSE_NEW_DOC:
