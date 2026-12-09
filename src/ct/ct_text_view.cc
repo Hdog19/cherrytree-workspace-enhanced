@@ -806,7 +806,11 @@ void CtTextView::cursor_and_tooltips_reset()
 {
     _pCtMainWin->hovering_link_iter_offset() = -1;
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
-    _pTextView->get_window(Gtk::TEXT_WINDOW_TEXT)->set_cursor(Gdk::Cursor::create(_pTextView->get_display(), Gdk::XTERM));
+    // the text window does not exist while the view is hidden or not realized
+    // (e.g. the welcome page is showing)
+    if (Glib::RefPtr<Gdk::Window> pTextWindow = _pTextView->get_window(Gtk::TEXT_WINDOW_TEXT)) {
+        pTextWindow->set_cursor(Gdk::Cursor::create(_pTextView->get_display(), Gdk::XTERM));
+    }
 #endif
     _pTextView->set_tooltip_text("");
 }

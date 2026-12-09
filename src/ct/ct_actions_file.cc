@@ -84,6 +84,17 @@ void CtActions::file_new_with_folder(const std::string& folder)
         CtDialogs::error_dialog(str::format(_("File already exists: %s"), str::xml_escape(docPath)), *_pCtMainWin);
         return;
     }
+    // a blank window (the one currently showing the welcome page) becomes the new
+    // instance rather than spawning yet another window
+    const bool blankWindow = _pCtMainWin->get_ct_storage()->get_file_path().empty()
+                             and not _pCtMainWin->get_tree_store().get_iter_first();
+    if (blankWindow) {
+        _pCtMainWin->prepare_for_new_instance();
+        node_add(); // a fresh instance starts with one root note
+        _pCtMainWin->sync_welcome_page(); // tree is not empty now: show the editor again
+        _pCtMainWin->file_save_as(docPath, CtDocType::SQLite, "");
+        return;
+    }
     _pCtMainWin->emit_app_new_instance_with_file(docPath);
 }
 

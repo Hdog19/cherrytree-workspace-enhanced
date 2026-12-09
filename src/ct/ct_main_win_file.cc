@@ -423,7 +423,10 @@ void CtMainWin::file_save_as(const std::string& new_filepath,
     if (const CtTreeIter curr_iter = curr_tree_iter()) {
         doc_state_restore.node_path = _uCtTreestore->get_path(curr_iter).to_string();
         doc_state_restore.cursor_pos = curr_iter.get_node_text_buffer()->property_cursor_position();
-        doc_state_restore.v_adj_val = round(_scrolledwindowText.get_vadjustment()->get_value());
+        // the scrolled window has no adjustment while it is hidden (welcome page on)
+        if (auto vadj = _scrolledwindowText.get_vadjustment()) {
+            doc_state_restore.v_adj_val = round(vadj->get_value());
+        }
     }
     _pCtConfig->recentDocsFilepaths.move_or_push_front(fs::canonical(new_filepath));
     _pCtConfig->recentDocsRestore[new_filepath] = doc_state_restore;

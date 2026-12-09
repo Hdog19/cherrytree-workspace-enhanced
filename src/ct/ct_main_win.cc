@@ -1150,7 +1150,7 @@ void CtMainWin::_init_welcome_page()
 {
     _uCtWelcomePage.reset(new CtWelcomePage{});
     _uCtWelcomePage->signal_new_doc.connect([this]() {
-        _uCtActions->node_add();
+        _uCtActions->file_new();
     });
     _uCtWelcomePage->signal_open_file.connect([this]() {
         _uCtActions->file_open();
@@ -1882,6 +1882,19 @@ void CtMainWin::reset()
     _ctTextview.set_spell_check(false);
     if (not _no_gui) {
         _ctTextview.mm().set_sensitive(false);
+    }
+}
+
+void CtMainWin::prepare_for_new_instance()
+{
+    // a blank window (welcome page showing) has no text buffer: give the editor
+    // one before the first node is added, otherwise applying the node buffer to
+    // the never-realized text view crashes
+    if (not _ctTextview.get_buffer()) {
+        _ctTextview.set_buffer(Gtk::TextBuffer::create(_rGtkTextTagTable));
+    }
+    if (not _no_gui) {
+        _ctTextview.mm().set_sensitive(true);
     }
 }
 
