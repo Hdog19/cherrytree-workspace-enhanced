@@ -271,7 +271,7 @@ public:
     int                                         autosaveMinutes{1};
     bool                                        checkVersion{false};
     bool                                        wordCountOn{true};
-    bool                                        reloadDocLast{true};
+    bool                                        reloadDocLast{false}; // start on the welcome page by default
     bool                                        rememberRecentDocs{true};
     bool                                        showStartDialog{true};
     bool                                        winTitleShowDocDir{true};

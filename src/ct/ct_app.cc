@@ -264,8 +264,8 @@ void CtApp::on_activate()
     if (get_windows().size() == 0) {
         // start of main instance
         CtMainWin* pAppWindow = _create_window();
-        // default startup: reopen the last document; the welcome page only takes over
-        // when there is nothing to reopen (or reopening failed)
+        // startup lands on the welcome page unless "reload document from last session"
+        // is enabled in preferences (off by default)
         if (_pCtConfig->reloadDocLast && not _pCtConfig->recentDocsFilepaths.empty()) {
             Glib::RefPtr<Gio::File> r_file = Gio::File::create_for_path(_pCtConfig->recentDocsFilepaths.front().string());
             if (r_file->query_exists()) {
