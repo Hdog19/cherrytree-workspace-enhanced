@@ -218,8 +218,11 @@ public:
     #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     void show_hide_toolbars(bool visible)   { for (auto pToolbar : _pToolbars) pToolbar->property_visible() = visible; }
     void show_hide_menubar(bool visible)    {
-        if (visible) _pScrolledWindowMenuBar->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_NEVER);
-        else _pScrolledWindowMenuBar->set_policy(Gtk::POLICY_EXTERNAL, Gtk::POLICY_EXTERNAL);
+        if (_pMenuBar) _pMenuBar->set_visible(visible);
+        if (_pScrolledWindowMenuBar and _pScrolledWindowMenuBar->get_child() == _pMenuBar) {
+            if (visible) _pScrolledWindowMenuBar->set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_NEVER);
+            else _pScrolledWindowMenuBar->set_policy(Gtk::POLICY_EXTERNAL, Gtk::POLICY_EXTERNAL);
+        }
     }
     void set_toolbars_icon_size(int size)   { for (auto pToolbar: _pToolbars) pToolbar->property_icon_size() = CtMiscUtil::getIconSize(size); }
     #else
@@ -282,6 +285,7 @@ public:
     void resetAutoSaveCounter() { if (_autoSaveCounter) { _autoSaveCounter = 0; spdlog::debug("autoSaveCounter->0"); } }
 
 private:
+    void _build_quick_actions_in(Gtk::Box& box, bool reverse = false);
 
 #if GTKMM_MAJOR_VERSION < 4
     bool _on_window_key_press_event(GdkEventKey* event);
@@ -374,7 +378,6 @@ private:
     Gtk::Paned                   _hPaned{Gtk::ORIENTATION_HORIZONTAL};
     Gtk::Paned                   _vPaned{Gtk::ORIENTATION_VERTICAL};
     Gtk::HeaderBar*              _pHeaderBar{nullptr};
-    Gtk::Label*                  _pHeaderTitleLabel{nullptr};
     Gtk::Box*                    _pQuickActionsBox{nullptr};
     #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     Gtk::MenuBar*                _pMenuBar{nullptr};

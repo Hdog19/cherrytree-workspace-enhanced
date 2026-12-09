@@ -254,8 +254,6 @@ CtMainWin::CtMainWin(bool                            no_gui,
 
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     _pMenuBar = _uCtMenu->build_menubar();
-    _pScrolledWindowMenuBar = Gtk::manage(new Gtk::ScrolledWindow{});
-    _pScrolledWindowMenuBar->add(*_pMenuBar);
     _pMenuBar->set_name("MenuBar");
     _resolve_bookmarks_submenus();
     _pRecentDocsSubmenu = CtMenu::find_menu_item(_pMenuBar, "RecentDocsSubMenu");
@@ -267,96 +265,76 @@ CtMainWin::CtMainWin(bool                            no_gui,
     _pPopoverMenuBar4 = _uCtMenu->build_popover_menubar4();
 #endif
 
-    // Use a client-side header bar so the quick layout buttons sit on the
-    // same row as the window controls, like VSCode, instead of a separate row.
-    _pHeaderBar = Gtk::manage(new Gtk::HeaderBar{});
-#if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
-    _pHeaderBar->set_has_subtitle(false);
-    // an empty custom title suppresses headerbar's built-in title label
-    _pHeaderBar->set_custom_title(*Gtk::manage(new Gtk::Label{}));
-#endif
-    if (_pCtConfig->menubarInTitlebar) {
+        if (_pCtConfig->menubarInTitlebar) {
+        _pHeaderBar = Gtk::manage(new Gtk::HeaderBar{});
+        // GTK3-only APIs guarded
+    #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
+        _pHeaderBar->set_has_subtitle(false);
+        _pHeaderBar->set_show_close_button(true);
+    #endif
         _pHeaderBar->pack_start(*Gtk::manage(new Gtk::Label{" "}));
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
+        _pScrolledWindowMenuBar = Gtk::manage(new Gtk::ScrolledWindow{});
+        _pScrolledWindowMenuBar->add(*_pMenuBar);
         _pHeaderBar->pack_start(*_pScrolledWindowMenuBar);
 #else
-        _pHeaderBar->pack_start(*_pPopoverMenuBar4);
-        _pPopoverMenuBar4->show();
+    _pHeaderBar->pack_start(*_pPopoverMenuBar4);
+    _pPopoverMenuBar4->show();
 #endif
         _pHeaderBar->pack_start(*Gtk::manage(new Gtk::Label{" "}));
+        // Ensure full visibility of header bar contents on GTK3
+        #if GTKMM_MAJOR_VERSION < 4
+        _pHeaderBar->show_all();
+        #else
+        _pHeaderBar->show();
+        #endif
+        set_titlebar(*_pHeaderBar);
     }
     else {
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
-        _vboxMain.pack_start(*_pScrolledWindowMenuBar, false, false);
+        // merge the quick layout buttons into the menu bar row (right end),
+        // so no extra row is spent and the native title bar stays untouched
+        auto* pMenuRow = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL});
+        pMenuRow->set_name("MenuBarRow");
+        // RTL row: the first packed children end up on the right, which keeps
+        // the buttons in the painted region while the menu stays LTR
+        pMenuRow->set_direction(Gtk::TEXT_DIR_RTL);
+        _build_quick_actions_in(*pMenuRow, true);
+        _pMenuBar->set_direction(Gtk::TEXT_DIR_LTR);
+        pMenuRow->pack_start(*_pMenuBar, true, true, 0);
+        _pQuickActionsBox = pMenuRow;
+        _vboxMain.pack_start(*pMenuRow, false, false);
 #else
-        _vboxMain.append(*_pPopoverMenuBar4);
-        _pPopoverMenuBar4->show();
+    _vboxMain.append(*_pPopoverMenuBar4);
+    _pPopoverMenuBar4->show();
 #endif
     }
+    // quick layout controls for the header bar mode
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
-    // own title on the left; a flexible spacer pushes the controls right
-    _pHeaderTitleLabel = Gtk::manage(new Gtk::Label{});
-    _pHeaderTitleLabel->property_ellipsize() = Pango::ELLIPSIZE_END;
-    _pHeaderTitleLabel->set_max_width_chars(42);
-    _pHeaderTitleLabel->set_halign(Gtk::ALIGN_START);
-    _pHeaderBar->pack_start(*_pHeaderTitleLabel);
-    auto* pSpacer = Gtk::manage(new Gtk::Label{});
-    pSpacer->set_hexpand(true);
-    _pHeaderBar->pack_start(*pSpacer);
-#endif
-    auto addHeaderButton = [this](const Glib::ustring& icon, const Glib::ustring& tip, std::function<void()> fn) {
-        auto* pBtn = Gtk::manage(new Gtk::Button{});
-#if GTKMM_MAJOR_VERSION >= 4
-        pBtn->set_icon_name(icon);
-        pBtn->set_has_frame(false);
+    if (_pHeaderBar) {
+        auto* pQuickBox = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL});
+        _build_quick_actions_in(*pQuickBox);
+        _pQuickActionsBox = pQuickBox;
+        _pHeaderBar->pack_end(*pQuickBox);
+        _pHeaderBar->show_all();
+    }
 #else
-        try {
-            auto pix = Gdk::Pixbuf::create_from_resource("/icons/" + icon + ".svg", 16, 16, false);
-            pBtn->set_image(*Gtk::manage(new Gtk::Image{pix}));
-        }
-        catch (...) {}
-        pBtn->set_relief(Gtk::RELIEF_NONE);
+    if (_pHeaderBar) {
+        auto* pQuickBox = Gtk::manage(new Gtk::Box{Gtk::Orientation::HORIZONTAL});
+        _build_quick_actions_in(*pQuickBox);
+        _pQuickActionsBox = pQuickBox;
+        _pHeaderBar->pack_end(*pQuickBox);
+        _pHeaderBar->show();
+    }
+    else {
+        auto* pQuickRow = Gtk::manage(new Gtk::Box{Gtk::Orientation::HORIZONTAL});
+        pQuickRow->set_halign(Gtk::Align::END);
+        _build_quick_actions_in(*pQuickRow);
+        _pQuickActionsBox = pQuickRow;
+        _vboxMain.prepend(*pQuickRow);
+        pQuickRow->show();
+    }
 #endif
-        pBtn->set_tooltip_text(tip);
-        pBtn->signal_clicked().connect(fn);
-#if GTKMM_MAJOR_VERSION >= 4
-        _pHeaderBar->pack_end(*pBtn);
-#else
-        // GTK3 on Windows does not paint buttons added with pack_end
-        _pHeaderBar->pack_start(*pBtn);
-#endif
-    };
-    addHeaderButton("ct_layout_tree", _("Show/Hide the Note Tree (F9)"), [this]{ get_ct_actions()->toggle_show_hide_tree(); });
-    addHeaderButton("ct_layout_files", _("Show/Hide the File Area (Ctrl+B)"), [this]{ get_ct_actions()->toggle_show_hide_right_sidebar(); });
-    addHeaderButton("ct_layout_toolbar", _("Show/Hide the Toolbar"), [this]{ get_ct_actions()->toggle_show_hide_toolbars(); });
-    addHeaderButton("ct_layout_fit", _("Fit Window to 60% of the Screen"), [this]{ fit_window_to_screen(); });
-#if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
-    // GTK3 client-side header bars only provide a close button by default
-    auto* pMinBtn = Gtk::manage(new Gtk::Button{"−"});
-    pMinBtn->set_relief(Gtk::RELIEF_NONE);
-    pMinBtn->set_tooltip_text(_("Minimize"));
-    pMinBtn->signal_clicked().connect([this]{ iconify(); });
-    _pHeaderBar->pack_start(*pMinBtn);
-    auto* pMaxBtn = Gtk::manage(new Gtk::Button{"□"});
-    pMaxBtn->set_relief(Gtk::RELIEF_NONE);
-    pMaxBtn->set_tooltip_text(_("Maximize / Restore"));
-    pMaxBtn->signal_clicked().connect([this, pMaxBtn]{
-        if (is_maximized()) { unmaximize(); pMaxBtn->set_label("□"); }
-        else { maximize(); pMaxBtn->set_label("❐"); }
-    });
-    _pHeaderBar->pack_start(*pMaxBtn);
-    auto* pCloseBtn = Gtk::manage(new Gtk::Button{"×"});
-    pCloseBtn->set_relief(Gtk::RELIEF_NONE);
-    pCloseBtn->set_tooltip_text(_("Close"));
-    pCloseBtn->signal_clicked().connect([this]{ close(); });
-    _pHeaderBar->pack_start(*pCloseBtn);
-#endif
-#if GTKMM_MAJOR_VERSION < 4
-    _pHeaderBar->show_all();
-#else
-    _pHeaderBar->show();
-#endif
-    set_titlebar(*_pHeaderBar);
 #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
     for (auto pToolbar : _pToolbars) {
         _vboxMain.pack_start(*pToolbar, false, false);
@@ -959,6 +937,7 @@ void CtMainWin::update_theme()
             headerbar, .titlebar { box-shadow: none; }
             /* hairline dividers between regions */
             menubar { border-bottom: 1px solid #4a4a4a; }
+            #MenuBarRow { background-color: #1e1e1e; border-bottom: 1px solid #4a4a4a; }
             toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; }
             statusbar, .ct-status-bar { border-top: 1px solid #4a4a4a; }
             notebook > header { border-bottom: 1px solid #4a4a4a; }
@@ -1021,6 +1000,7 @@ void CtMainWin::update_theme()
             textview border { background-color: transparent; border: none; }
             headerbar, .titlebar { box-shadow: none; }
             menubar { border-bottom: 1px solid #b8bec7; }
+            #MenuBarRow { background-color: #f3f4f6; border-bottom: 1px solid #b8bec7; }
             toolbar, .toolbar { border-bottom: 1px solid #b8bec7; }
             statusbar, .ct-status-bar { border-top: 1px solid #b8bec7; }
             notebook > header { border-bottom: 1px solid #b8bec7; }
@@ -1603,6 +1583,42 @@ void CtMainWin::menu_set_visible_exit_app(bool visible)
 #else
     (void)visible; // systray not supported in GTK4
 #endif
+}
+
+void CtMainWin::_build_quick_actions_in(Gtk::Box& box, bool reverse)
+{
+    box.set_spacing(2);
+    auto add_button = [&box, this](const Glib::ustring& icon, const Glib::ustring& tip, std::function<void()> fn) {
+        auto* pBtn = Gtk::manage(new Gtk::Button{});
+#if GTKMM_MAJOR_VERSION >= 4
+        pBtn->set_icon_name(icon);
+        pBtn->set_has_frame(false);
+#else
+        try {
+            auto pix = Gdk::Pixbuf::create_from_resource("/icons/" + icon + ".svg", 16, 16, false);
+            pBtn->set_image(*Gtk::manage(new Gtk::Image{pix}));
+        }
+        catch (...) {}
+        pBtn->set_relief(Gtk::RELIEF_NONE);
+#endif
+        pBtn->set_tooltip_text(tip);
+        pBtn->signal_clicked().connect(fn);
+        box.pack_start(*pBtn, false, false, 2);
+    };
+    if (reverse) {
+        // RTL row: packing in reverse keeps the visual order
+        // tree, files, toolbar, fit from left to right
+        add_button("ct_layout_fit", _("Fit Window to 60% of the Screen"), [this]{ fit_window_to_screen(); });
+        add_button("ct_layout_toolbar", _("Show/Hide the Toolbar"), [this]{ get_ct_actions()->toggle_show_hide_toolbars(); });
+        add_button("ct_layout_files", _("Show/Hide the File Area (Ctrl+B)"), [this]{ get_ct_actions()->toggle_show_hide_right_sidebar(); });
+        add_button("ct_layout_tree", _("Show/Hide the Note Tree (F9)"), [this]{ get_ct_actions()->toggle_show_hide_tree(); });
+    }
+    else {
+        add_button("ct_layout_tree", _("Show/Hide the Note Tree (F9)"), [this]{ get_ct_actions()->toggle_show_hide_tree(); });
+        add_button("ct_layout_files", _("Show/Hide the File Area (Ctrl+B)"), [this]{ get_ct_actions()->toggle_show_hide_right_sidebar(); });
+        add_button("ct_layout_toolbar", _("Show/Hide the Toolbar"), [this]{ get_ct_actions()->toggle_show_hide_toolbars(); });
+        add_button("ct_layout_fit", _("Fit Window to 60% of the Screen"), [this]{ fit_window_to_screen(); });
+    }
 }
 
 void CtMainWin::fit_window_to_screen()

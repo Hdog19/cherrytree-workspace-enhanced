@@ -72,13 +72,16 @@ void CtMainWin::window_title_update(std::optional<bool> saveNeeded)
     }
 #if GTKMM_MAJOR_VERSION < 4
     if (_pHeaderBar) {
-        // keep the WM title for the taskbar, but leave the header bar's own
-        // title empty because the visible title is packed on the left
-        set_title(title);
-        if (_pHeaderTitleLabel) {
-            _pHeaderTitleLabel->set_markup(Glib::ustring{"<b><small>"}+title+"</small></b>");
-            _pHeaderTitleLabel->set_tooltip_text(title);
+        _pHeaderBar->set_title(title); // so it is shown on the taskbar button
+        auto pCustomTitle = dynamic_cast<Gtk::Label*>(_pHeaderBar->get_custom_title());
+        if (not pCustomTitle) {
+            pCustomTitle = Gtk::manage(new Gtk::Label{});
+            _pHeaderBar->set_custom_title(*pCustomTitle);
+            pCustomTitle->property_ellipsize() = Pango::ELLIPSIZE_END;
+            pCustomTitle->show();
         }
+        pCustomTitle->set_markup(Glib::ustring{"<b><small>"}+title+"</small></b>");
+        pCustomTitle->set_tooltip_text(title);
     }
     else {
         set_title(title);
