@@ -223,10 +223,25 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _pages.add(_viewStack, "list");
     _pages.add(*pPropsBox, "props");
     pack_start(_pages);
-    // bottom details strip for the selected entry (explorer-like)
+    // bottom details strip: view mode buttons on the left, selected entry info on the right
     Gtk::Separator* pDetailsSeparator = Gtk::manage(new Gtk::Separator{});
     pack_start(*pDetailsSeparator, Gtk::PACK_SHRINK);
-    pack_end(_detailsLabel, Gtk::PACK_SHRINK);
+    auto* pDetailsBox = Gtk::manage(new Gtk::Box{Gtk::ORIENTATION_HORIZONTAL});
+    pack_end(*pDetailsBox, Gtk::PACK_SHRINK);
+    auto addViewButton = [this, pDetailsBox](const Glib::ustring& label, ViewMode mode, const Glib::ustring& tip) {
+        auto* pBtn = Gtk::manage(new Gtk::Button{label});
+        pBtn->set_tooltip_text(tip);
+        pBtn->set_relief(Gtk::RELIEF_NONE);
+        pBtn->set_size_request(-1, 18);
+        pBtn->signal_clicked().connect([this, mode]() { _set_view_mode(mode); });
+        pDetailsBox->pack_start(*pBtn, false, false, 2);
+    };
+    addViewButton("详", ViewMode::Details, "详细信息");
+    addViewButton("小", ViewMode::SmallIcons, "小图标");
+    addViewButton("中", ViewMode::MediumIcons, "中等图标");
+    addViewButton("大", ViewMode::LargeIcons, "大图标");
+    addViewButton("超大", ViewMode::ExtraLargeIcons, "超大图标");
+    pDetailsBox->pack_start(_detailsLabel, true, true, 4);
 #endif
 #if GTKMM_MAJOR_VERSION >= 4
     append(_detailsLabel);

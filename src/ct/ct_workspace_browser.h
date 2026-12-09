@@ -47,7 +47,6 @@ public:
     virtual ~CtWorkspaceBrowser();
 
     enum class ViewMode { Details, SmallIcons, MediumIcons, LargeIcons, ExtraLargeIcons };
-    void set_view_mode(ViewMode mode) { _set_view_mode(mode); }
 
     // entry point from the project panel: path = selected folder or file
     void browse_path(const std::string& path, bool isDir);

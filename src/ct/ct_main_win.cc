@@ -1097,31 +1097,6 @@ Gtk::Box& CtMainWin::_init_status_bar()
     _ctStatusBar.hbox.pack_start(_ctStatusBar.stopButton, false, true);
     #endif
 
-    // file panel view-mode buttons, packed at the right end of the status bar
-    // (the status bar spans the whole window, so this is under the file panel)
-    auto add_view_mode_button = [this](const Glib::ustring& label,
-                                       CtWorkspaceBrowser::ViewMode mode,
-                                       const Glib::ustring& tip) {
-        auto* pBtn = Gtk::manage(new Gtk::Button{label});
-        pBtn->set_tooltip_text(tip);
-#if GTKMM_MAJOR_VERSION < 4
-        pBtn->set_relief(Gtk::RELIEF_NONE);
-        pBtn->set_size_request(-1, 18);
-        _ctStatusBar.hbox.pack_end(*pBtn, false, false, 0);
-#else
-        _ctStatusBar.hbox.append(*pBtn);
-#endif
-        pBtn->signal_clicked().connect([this, mode]() {
-            if (_uCtWorkspaceBrowser) _uCtWorkspaceBrowser->set_view_mode(mode);
-        });
-    };
-    // pack_end puts earlier children further right, so add in reverse order
-    add_view_mode_button("超大", CtWorkspaceBrowser::ViewMode::ExtraLargeIcons, _("Extra Large Icons"));
-    add_view_mode_button("大", CtWorkspaceBrowser::ViewMode::LargeIcons, _("Large Icons"));
-    add_view_mode_button("中", CtWorkspaceBrowser::ViewMode::MediumIcons, _("Medium Icons"));
-    add_view_mode_button("小", CtWorkspaceBrowser::ViewMode::SmallIcons, _("Small Icons"));
-    add_view_mode_button("详", CtWorkspaceBrowser::ViewMode::Details, _("Details"));
-
     _ctStatusBar.hbox.get_style_context()->add_class("ct-status-bar");
     // todo: move to css
     #if GTKMM_MAJOR_VERSION < 4
