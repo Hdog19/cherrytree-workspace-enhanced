@@ -63,8 +63,6 @@ public:
     void delete_paths(const std::vector<std::string>& paths);
     void open_in_powershell(const std::string& dirPath);
     void refresh() { _refresh_current(); }
-    // close the folder currently shown: clears the view and hides the file column
-    void close_folder();
     std::string current_dir() const;
 
 protected:

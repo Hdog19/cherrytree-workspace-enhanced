@@ -1885,6 +1885,18 @@ void CtMainWin::reset()
     }
 }
 
+void CtMainWin::close_instance()
+{
+    // "close folder" semantics: ask about pending changes, then drop the document
+    // together with its per-document workspace (.ctws) and show the welcome page
+    if (not file_save_ask_user()) {
+        return;
+    }
+    reset();
+    update_project_panel(); // doc path is empty now: unbind the workspace
+    window_title_update();
+}
+
 void CtMainWin::update_selected_node_statusbar_info()
 {
     if (_isUpdatingStatusbarInfo or force_exit()) {

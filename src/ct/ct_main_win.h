@@ -127,6 +127,9 @@ public:
     bool file_insert_plain_text(const fs::path& filepath);
 
     void reset();
+    // close the current instance (document + its mounted folder) and fall back
+    // to the in-window welcome page, like "close folder" in an IDE
+    void close_instance();
     void update_window_save_needed(const CtSaveNeededUpdType update_type = CtSaveNeededUpdType::None,
                                    const bool new_machine_state = false,
                                    const CtTreeIter* give_tree_iter = nullptr);
