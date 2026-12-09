@@ -243,6 +243,8 @@ public:
     void mirror_move_folder_for_node(Gtk::TreeModel::iterator oldIter, Gtk::TreeModel::iterator newIter);
     std::string mirror_root_for_doc() const { return _mirror_mount_root(); }
     void mirror_folder_created(const std::string& fsPath) { _mirror_on_folder_created(fsPath); }
+    void open_current_instance_folder(); // explorer: folder holding the current .ctb
+    void open_current_node_folder();     // explorer: folder mirroring the selected node
     CtProjectPanel* get_project_panel() { return _uCtProjectPanel.get(); }
     CtWorkspaceBrowser* get_workspace_browser() { return _uCtWorkspaceBrowser.get(); }
     // workspace panel -> lower-area browser (the note editor above stays untouched)

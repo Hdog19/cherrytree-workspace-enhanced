@@ -1601,6 +1601,7 @@ void CtMainWin::_build_quick_actions_in(Gtk::Box& box, bool reverse)
             auto pix = Gdk::Pixbuf::create_from_resource("/icons/" + icon + ".svg", 16, 16, false);
             pBtn->set_image(*Gtk::manage(new Gtk::Image{pix}));
         }
+        catch (const Glib::Error& e) { spdlog::warn("quick icon failed {}: {}", icon.raw(), e.what().raw()); }
         catch (...) {}
         pBtn->set_relief(Gtk::RELIEF_NONE);
         // keep the buttons the same height as the menu bar items
@@ -1619,8 +1620,12 @@ void CtMainWin::_build_quick_actions_in(Gtk::Box& box, bool reverse)
         add_button("ct_layout_toolbar", _("Show/Hide the Toolbar"), [this]{ get_ct_actions()->toggle_show_hide_toolbars(); });
         add_button("ct_layout_files", _("Show/Hide the File Area (Ctrl+B)"), [this]{ get_ct_actions()->toggle_show_hide_right_sidebar(); });
         add_button("ct_layout_tree", _("Show/Hide the Note Tree (F9)"), [this]{ get_ct_actions()->toggle_show_hide_tree(); });
+        add_button("ct_open", "在资源管理器中打开当前节点文件夹", [this]{ open_current_node_folder(); });
+        add_button("ct_directory", "在资源管理器中打开当前实例文件夹", [this]{ open_current_instance_folder(); });
     }
     else {
+        add_button("ct_directory", "在资源管理器中打开当前实例文件夹", [this]{ open_current_instance_folder(); });
+        add_button("ct_open", "在资源管理器中打开当前节点文件夹", [this]{ open_current_node_folder(); });
         add_button("ct_layout_tree", _("Show/Hide the Note Tree (F9)"), [this]{ get_ct_actions()->toggle_show_hide_tree(); });
         add_button("ct_layout_files", _("Show/Hide the File Area (Ctrl+B)"), [this]{ get_ct_actions()->toggle_show_hide_right_sidebar(); });
         add_button("ct_layout_toolbar", _("Show/Hide the Toolbar"), [this]{ get_ct_actions()->toggle_show_hide_toolbars(); });
@@ -2042,6 +2047,37 @@ void CtMainWin::_mirror_reveal_folder()
     _mirrorBusy = true;
     _uCtWorkspaceBrowser->browse_path(fsPath, true/*isDir*/);
     _mirrorBusy = false;
+}
+
+void CtMainWin::open_current_instance_folder()
+{
+    const std::string root = _mirror_mount_root();
+    if (root.empty() or not Glib::file_test(root, Glib::FILE_TEST_IS_DIR)) {
+        return; // instance not saved on disk yet
+    }
+    fs::open_folderpath(fs::path{root}, get_ct_config());
+}
+
+void CtMainWin::open_current_node_folder()
+{
+    const std::string root = _mirror_mount_root();
+    if (root.empty()) {
+        return;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_name_chain_of(curr_tree_iter());
+    if (chain.empty()) {
+        return;
+    }
+    std::string fsPath = root;
+    for (const Glib::ustring& name : chain) {
+        fsPath = Glib::build_filename(fsPath, name);
+    }
+    if (not Glib::file_test(fsPath, Glib::FILE_TEST_IS_DIR)) {
+        g_mkdir_with_parents(fsPath.c_str(), 0755);
+    }
+    if (Glib::file_test(fsPath, Glib::FILE_TEST_IS_DIR)) {
+        fs::open_folderpath(fs::path{fsPath}, get_ct_config());
+    }
 }
 
 void CtMainWin::mirror_delete_folder_for_node(Gtk::TreeModel::iterator nodeIter)
