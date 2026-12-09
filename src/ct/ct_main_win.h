@@ -89,6 +89,7 @@ class CtPrint;
 class CtStorageControl;
 class CtProjectPanel;
 class CtWorkspaceBrowser;
+class CtWelcomePage;
 
 class CtMainWin : public Gtk::ApplicationWindow
 {
@@ -204,7 +205,7 @@ public:
     void menu_set_bookmark_menu_items();
     void menu_top_optional_bookmarks_enforce();
 
-    void maybe_show_start_dialog();
+    void maybe_show_start_dialog(); // keep the in-window welcome page in sync with the document state
 
     void menu_set_items_recent_documents();
     void menu_set_visible_exit_app(bool visible);
@@ -406,6 +407,7 @@ private:
     Gtk::ScrolledWindow          _scrolledwindowText;
     std::unique_ptr<CtProjectPanel> _uCtProjectPanel;
     std::unique_ptr<CtWorkspaceBrowser> _uCtWorkspaceBrowser;
+    std::unique_ptr<CtWelcomePage> _uCtWelcomePage;
     // main layout: three columns -- note tree | note editor | file manager.
     // _hPaned splits tree vs (editor+files), _hPanedFiles splits editor vs files
     Gtk::Paned                   _hPanedFiles{Gtk::ORIENTATION_HORIZONTAL};
@@ -432,7 +434,6 @@ private:
     int                 _savedYpos{-1};
     sigc::connection    _autosave_timout_connection;
     sigc::connection    _mod_time_sentinel_timout_connection;
-    sigc::connection    _startDialogShowConn;
     bool                _tree_just_auto_expanded{false};
     bool                _treeRestoreInProgress{false};
     bool                _drag_shift_held{false};
@@ -448,7 +449,6 @@ private:
 #endif /* GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED) */
 
     bool                _alwaysOnTop{false};
-    bool                _startDialogShown{false};
 
 public:
     // Unified signals for GTK3/GTK4
@@ -510,4 +510,6 @@ private:
     std::string _mirror_mount_root() const;
     bool _mirrorBusy{false};
     void _on_dispatcher_error_msg();
+    void _init_welcome_page();
+    void _update_welcome_page_visibility();
 };

@@ -102,6 +102,8 @@ void CtMainWin::window_title_update(std::optional<bool> saveNeeded)
         pTitleLabel->show();
     }
 #endif
+    // document opened/closed/new: keep the in-window welcome page in sync
+    _update_welcome_page_visibility();
 }
 
 void CtMainWin::update_window_save_not_needed()

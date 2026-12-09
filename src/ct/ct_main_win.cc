@@ -36,6 +36,7 @@
 #include "ct_actions.h"
 #include "ct_project_panel.h"
 #include "ct_workspace_browser.h"
+#include "ct_welcome_page.h"
 #include "ct_storage_control.h"
 #include "ct_clipboard.h"
 #include "ct_dialogs.h"
@@ -184,6 +185,7 @@ CtMainWin::CtMainWin(bool                            no_gui,
     // three columns: note tree | note editor | file manager (explorer-style)
     _vboxText.append(_init_window_header());
     _vboxText.append(_scrolledwindowText);
+    _init_welcome_page();
     _vboxText.set_expand(true);
     _vboxTree.append(_scrolledwindowTree);
     _scrolledwindowTree.set_expand(true);
@@ -205,6 +207,7 @@ CtMainWin::CtMainWin(bool                            no_gui,
     // three columns: note tree | note editor | file manager (explorer-style)
     _vboxText.pack_start(_init_window_header(), false, false);
     _vboxText.pack_start(_scrolledwindowText);
+    _init_welcome_page();
     _vboxTree.pack_start(_scrolledwindowTree, Gtk::PACK_EXPAND_WIDGET);
     // the editor absorbs window width changes; the file column keeps a fixed width
     _hPanedFiles.pack1(_vboxText, true, false);
@@ -936,6 +939,7 @@ void CtMainWin::update_theme()
             /* hairline dividers between regions */
             menubar { border-bottom: none; }
             #MenuBarRow { background-color: #1e1e1e; border-bottom: 1px solid #4a4a4a; }
+            .ct-welcome { background-color: #1e1e1e; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; padding: 0px; min-height: 0; }
             toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
@@ -1001,6 +1005,7 @@ void CtMainWin::update_theme()
             headerbar, .titlebar { box-shadow: none; }
             menubar { border-bottom: none; }
             #MenuBarRow { background-color: #f3f4f6; border-bottom: 1px solid #b8bec7; }
+            .ct-welcome { background-color: #ffffff; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #b8bec7; padding: 0px; min-height: 0; }
             toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
@@ -1141,6 +1146,59 @@ void CtMainWin::_sync_header_heights()
 
         return false;
     });
+}
+
+void CtMainWin::_init_welcome_page()
+{
+    _uCtWelcomePage.reset(new CtWelcomePage{});
+    _uCtWelcomePage->signal_new_doc.connect([this]() {
+        _uCtActions->node_add();
+    });
+    _uCtWelcomePage->signal_open_file.connect([this]() {
+        _uCtActions->file_open();
+    });
+    _uCtWelcomePage->signal_open_folder.connect([this]() {
+        _uCtActions->folder_open();
+    });
+    _uCtWelcomePage->signal_open_recent.connect([this](const std::string& filepath) {
+        file_open(fs::path{filepath}, ""/*node*/, ""/*anchor*/);
+    });
+    _uCtWelcomePage->signal_remove_recent.connect([this](const std::string& filepath) {
+        // only drop the list entry: the document on disk is left untouched
+        _pCtConfig->recentDocsFilepaths.remove(fs::path{filepath});
+        _pCtConfig->write_to_file();
+        menu_set_items_recent_documents();
+    });
+    // realize the children first (show_all() is a no-op on a no_show_all widget),
+    // then opt out of the parent's show_all() so visibility is ours to control
+    _uCtWelcomePage->show_all();
+    _uCtWelcomePage->set_no_show_all(true);
+#if GTKMM_MAJOR_VERSION >= 4
+    _vboxText.append(*_uCtWelcomePage);
+#else
+    _vboxText.pack_start(*_uCtWelcomePage, true, true);
+#endif
+    _uCtWelcomePage->hide();
+}
+
+void CtMainWin::_update_welcome_page_visibility()
+{
+    if (not _uCtWelcomePage) {
+        return;
+    }
+    const bool want_welcome = _pCtConfig->showStartDialog
+                              and _uCtStorage
+                              and _uCtStorage->get_file_path().empty()
+                              and not get_tree_store().get_iter_first();
+    if (want_welcome) {
+        _uCtWelcomePage->set_recent_docs(_pCtConfig->recentDocsFilepaths);
+    }
+    if (_uCtWelcomePage->get_visible() == want_welcome) {
+        return;
+    }
+    _uCtWelcomePage->set_visible(want_welcome);
+    _ctWinHeader.eventBox.set_visible(not want_welcome);
+    _scrolledwindowText.set_visible(not want_welcome);
 }
 
 Gtk::EventBox& CtMainWin::_init_window_header()
@@ -1432,61 +1490,10 @@ void CtMainWin::menu_update_doc_path_menu_item()
 
 void CtMainWin::maybe_show_start_dialog()
 {
-    if (_startDialogShown || _no_gui || not _pCtConfig->showStartDialog) {
+    if (_no_gui) {
         return;
     }
-    if (not get_visible()) {
-        if (not _startDialogShowConn.connected()) {
-            _startDialogShowConn = signal_show().connect([this]() {
-                if (_startDialogShowConn.connected()) {
-                    _startDialogShowConn.disconnect();
-                }
-                maybe_show_start_dialog();
-            });
-        }
-        return;
-    }
-    if (not _uCtStorage->get_file_path().empty()) {
-        return;
-    }
-    if (get_tree_store().get_iter_first()) {
-        return;
-    }
-
-    _startDialogShown = true;
-    Glib::signal_idle().connect_once([this]() {
-        bool recent_removed{false};
-        std::string recent_filepath;
-        CtDialogs::CtStartDialogAction action = CtDialogs::start_dialog(
-            this,
-            _pCtConfig->recentDocsFilepaths,
-            _pCtConfig->rememberRecentDocs,
-            recent_filepath,
-            recent_removed);
-        if (recent_removed) {
-            _pCtConfig->write_to_file();
-            menu_set_items_recent_documents();
-        }
-        switch (action) {
-            case CtDialogs::CtStartDialogAction::NewDoc:
-                _uCtActions->node_add();
-                break;
-            case CtDialogs::CtStartDialogAction::OpenFile:
-                _uCtActions->file_open();
-                break;
-            case CtDialogs::CtStartDialogAction::OpenFolder:
-                _uCtActions->folder_open();
-                break;
-            case CtDialogs::CtStartDialogAction::OpenRecent:
-                if (not recent_filepath.empty()) {
-                    file_open(recent_filepath, ""/*node*/, ""/*anchor*/);
-                }
-                break;
-            case CtDialogs::CtStartDialogAction::None:
-            default:
-                break;
-        }
-    });
+    _update_welcome_page_visibility();
 }
 
 void CtMainWin::menu_set_bookmark_menu_items()
