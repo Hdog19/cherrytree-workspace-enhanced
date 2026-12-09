@@ -938,6 +938,7 @@ void CtMainWin::update_theme()
             /* hairline dividers between regions */
             menubar { border-bottom: 1px solid #4a4a4a; }
             #MenuBarRow { background-color: #1e1e1e; border-bottom: 1px solid #4a4a4a; }
+            #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; }
             statusbar, .ct-status-bar { border-top: 1px solid #4a4a4a; }
             notebook > header { border-bottom: 1px solid #4a4a4a; }
@@ -1001,6 +1002,7 @@ void CtMainWin::update_theme()
             headerbar, .titlebar { box-shadow: none; }
             menubar { border-bottom: 1px solid #b8bec7; }
             #MenuBarRow { background-color: #f3f4f6; border-bottom: 1px solid #b8bec7; }
+            #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
             toolbar, .toolbar { border-bottom: 1px solid #b8bec7; }
             statusbar, .ct-status-bar { border-top: 1px solid #b8bec7; }
             notebook > header { border-bottom: 1px solid #b8bec7; }
@@ -1600,6 +1602,10 @@ void CtMainWin::_build_quick_actions_in(Gtk::Box& box, bool reverse)
         }
         catch (...) {}
         pBtn->set_relief(Gtk::RELIEF_NONE);
+        // keep the buttons the same height as the menu bar items
+        pBtn->set_size_request(20, 20);
+        pBtn->set_margin_top(0);
+        pBtn->set_margin_bottom(0);
 #endif
         pBtn->set_tooltip_text(tip);
         pBtn->signal_clicked().connect(fn);
