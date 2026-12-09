@@ -939,7 +939,8 @@ void CtMainWin::update_theme()
             menubar { border-bottom: 1px solid #4a4a4a; }
             #MenuBarRow { background-color: #1e1e1e; border-bottom: 1px solid #4a4a4a; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
-            toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; }
+            toolbar, .toolbar { border-bottom: 1px solid #4a4a4a; padding: 0px; min-height: 0; }
+            toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
             statusbar, .ct-status-bar { border-top: 1px solid #4a4a4a; }
             notebook > header { border-bottom: 1px solid #4a4a4a; }
             treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #4a4a4a; }
@@ -1003,7 +1004,8 @@ void CtMainWin::update_theme()
             menubar { border-bottom: 1px solid #b8bec7; }
             #MenuBarRow { background-color: #f3f4f6; border-bottom: 1px solid #b8bec7; }
             #MenuBarRow button { min-height: 0; padding: 0px 2px; border: none; }
-            toolbar, .toolbar { border-bottom: 1px solid #b8bec7; }
+            toolbar, .toolbar { border-bottom: 1px solid #b8bec7; padding: 0px; min-height: 0; }
+            toolbar button, toolbar toolbutton { min-height: 0; padding: 0px; }
             statusbar, .ct-status-bar { border-top: 1px solid #b8bec7; }
             notebook > header { border-bottom: 1px solid #b8bec7; }
             treeview header, treeview header button, .ct-header-panel { border-bottom: 1px solid #b8bec7; }
