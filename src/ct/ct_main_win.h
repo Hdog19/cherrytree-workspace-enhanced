@@ -205,7 +205,7 @@ public:
     void menu_set_bookmark_menu_items();
     void menu_top_optional_bookmarks_enforce();
 
-    void maybe_show_start_dialog(); // keep the in-window welcome page in sync with the document state
+    void sync_welcome_page(); // show/hide the in-window welcome page according to the document state
 
     void menu_set_items_recent_documents();
     void menu_set_visible_exit_app(bool visible);

@@ -1488,7 +1488,7 @@ void CtMainWin::menu_update_doc_path_menu_item()
     }
 }
 
-void CtMainWin::maybe_show_start_dialog()
+void CtMainWin::sync_welcome_page()
 {
     if (_no_gui) {
         return;
@@ -2267,11 +2267,11 @@ void CtMainWin::apply_acrylic(bool enable)
         if (dwmSet) {
             BOOL immersiveDark = get_ct_config()->uiDarkMode ? TRUE : FALSE;
             dwmSet(target, 19 /*old builds*/, &immersiveDark, sizeof(immersiveDark));
-            const HRESULT hrDark = dwmSet(target, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &immersiveDark, sizeof(immersiveDark));
+            dwmSet(target, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &immersiveDark, sizeof(immersiveDark));
             // Windows 11: explicit caption/text colors (COLORREF = 0x00BBGGRR)
             DWORD caption = get_ct_config()->uiDarkMode ? 0x00261F1E : 0x00FFFFFF;
             DWORD captionText = get_ct_config()->uiDarkMode ? 0x00E0DAD8 : 0x00000000;
-            const HRESULT hrCap = dwmSet(target, 35 /*DWMWA_CAPTION_COLOR*/, &caption, sizeof(caption));
+            dwmSet(target, 35 /*DWMWA_CAPTION_COLOR*/, &caption, sizeof(caption));
             dwmSet(target, 36 /*DWMWA_TEXT_COLOR*/, &captionText, sizeof(captionText));
         }
         FreeLibrary(dwmapi);

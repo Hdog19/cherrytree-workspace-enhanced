@@ -294,7 +294,7 @@ void CtApp::on_activate()
         if (_pCtConfig->checkVersion) {
             pAppWindow->get_ct_actions()->check_for_newer_version();
         }
-        pAppWindow->maybe_show_start_dialog();
+        pAppWindow->sync_welcome_page();
         present_main_window(pAppWindow);
     }
     else {
@@ -302,7 +302,7 @@ void CtApp::on_activate()
         if (_new_window) {
             CtMainWin* new_window = _create_window();
             present_main_window(new_window);
-            new_window->maybe_show_start_dialog();
+            new_window->sync_welcome_page();
         }
         else {
             Gtk::Window* any_shown_win = nullptr;
@@ -438,7 +438,7 @@ CtMainWin* CtApp::_create_window(const bool no_gui)
     pCtMainWin->connect_app_new_instance([this]() {
         auto win = _create_window();
         win->present(); // explicitly show it because it can be hidden by start in systray
-        win->maybe_show_start_dialog();
+        win->sync_welcome_page();
     });
     pCtMainWin->connect_app_new_instance_with_file([this](const std::string& filepath) {
         auto win = _create_window();

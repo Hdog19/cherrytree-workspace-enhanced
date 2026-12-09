@@ -89,14 +89,6 @@ typedef CtChooseDialogStore<Gtk::TreeStore> CtChooseDialogTreeStore;
 
 namespace CtDialogs {
 
-enum class CtStartDialogAction { None, NewDoc, OpenFile, OpenFolder, OpenRecent };
-
-CtStartDialogAction start_dialog(CtMainWin* pCtMainWin,
-                                 CtRecentDocsFilepaths& recent_docs,
-                                 bool remember_recent_docs,
-                                 std::string& recent_filepath,
-                                 bool& recent_removed);
-
 Gtk::TreeModel::iterator choose_item_dialog(Gtk::Window& parent,
                                  const Glib::ustring& title,
                                  Glib::RefPtr<CtChooseDialogListStore> model,
