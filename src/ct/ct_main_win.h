@@ -249,6 +249,9 @@ public:
     void mirror_move_folder_for_node(Gtk::TreeModel::iterator oldIter, Gtk::TreeModel::iterator newIter);
     std::string mirror_root_for_doc() const { return _mirror_mount_root(); }
     void mirror_folder_created(const std::string& fsPath) { _mirror_on_folder_created(fsPath); }
+    // create the note nodes mirroring a folder and (optionally) all its subfolders;
+    // missing parents on the path are created top-down. Returns the number of nodes added.
+    int  mirror_sync_dir_to_nodes(const std::string& fsPath, bool recursive);
     void open_current_instance_folder(); // explorer: folder holding the current .ctb
     void open_current_node_folder();     // explorer: folder mirroring the selected node
     CtProjectPanel* get_project_panel() { return _uCtProjectPanel.get(); }

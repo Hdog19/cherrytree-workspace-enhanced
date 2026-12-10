@@ -764,6 +764,29 @@ void CtWorkspaceBrowser::_refresh_current()
     }
 }
 
+void CtWorkspaceBrowser::refresh()
+{
+    _refresh_current();
+    // "refresh" also mirrors folders that were added outside the app (Explorer,
+    // git, ...): the whole instance folder is walked so folders on every level
+    // get their note node, not only the ones of the folder currently browsed
+    if (_pCtMainWin) {
+        const std::string root = _pCtMainWin->mirror_root_for_doc();
+        if (not root.empty()) {
+            // the browsed folder with all its subfolders ...
+            int created = 0;
+            if (_currIsDir and not _currPath.empty() and _currPath != root) {
+                created += _pCtMainWin->mirror_sync_dir_to_nodes(_currPath, true/*recursive*/);
+            }
+            // ... plus folders dropped next to the .ctb (they become top-level nodes)
+            created += _pCtMainWin->mirror_sync_dir_to_nodes(root, false/*recursive*/);
+            if (created > 0) {
+                spdlog::debug("workspace refresh mirrored {} new node(s) under {}", created, root);
+            }
+        }
+    }
+}
+
 void CtWorkspaceBrowser::_show_list_menu(GdkEventButton* pEvent, const std::vector<std::string>& selPaths)
 {
     // One and the same menu for a selected entry and for the blank area:
@@ -898,7 +921,7 @@ void CtWorkspaceBrowser::new_folder_in(const std::string& dirPath)
         spdlog::warn("cannot create folder {}: {}", name.raw(), ec.message());
         return;
     }
-    _pCtMainWin->mirror_folder_created(newPath); // folder nesting mirrors the note tree
+    _pCtMainWin->mirror_sync_dir_to_nodes(newPath, false); // folder nesting mirrors the note tree
     _refresh_dir_if_current(dirPath);
 }
 
@@ -993,12 +1016,16 @@ void CtWorkspaceBrowser::paste_into(const std::string& destDir)
         return;
     }
     const stdfs::path destDirPath{destDir};
+    std::vector<std::string> pastedDirs;
     for (const std::string& srcStr : srcPaths) {
         const stdfs::path src{srcStr};
         if (not stdfs::exists(src)) {
             continue;
         }
         const stdfs::path dest = destDirPath / src.filename();
+        if (stdfs::is_directory(src)) {
+            pastedDirs.push_back(dest.string());
+        }
         std::error_code ec;
         std::error_code eqEc;
         const bool sameFile = stdfs::equivalent(src, dest, eqEc);
@@ -1029,6 +1056,12 @@ void CtWorkspaceBrowser::paste_into(const std::string& destDir)
         set_file_clipboard({}, false);
     }
     _refresh_dir_if_current(destDir);
+    // pasted folders (and everything inside them) become note nodes right away
+    if (_pCtMainWin) {
+        for (const std::string& pastedDir : pastedDirs) {
+            _pCtMainWin->mirror_sync_dir_to_nodes(pastedDir, true/*recursive*/);
+        }
+    }
 }
 
 std::vector<std::string> CtWorkspaceBrowser::_system_clipboard_files()

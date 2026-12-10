@@ -2047,7 +2047,8 @@ Gtk::TreeModel::iterator CtMainWin::_mirror_find_node_by_chain(const std::vector
     std::function<Gtk::TreeModel::iterator(const Gtk::TreeNodeChildren&, size_t)> findLevel =
         [&findLevel, &ts, &chain](const Gtk::TreeNodeChildren& level, size_t depth) -> Gtk::TreeModel::iterator {
             for (auto& row : level) {
-                if (ts.to_ct_tree_iter(row).get_node_name() == chain[depth]) {
+                // byte-wise compare, see mirror_sync_dir_to_nodes
+                if (ts.to_ct_tree_iter(row).get_node_name().raw() == chain[depth].raw()) {
                     if (depth + 1 == chain.size()) {
                         return row;
                     }
@@ -2216,6 +2217,82 @@ void CtMainWin::mirror_create_folder_from_node(const Gtk::TreeModel::iterator& n
     if (_uCtWorkspaceBrowser and _uCtWorkspaceBrowser->get_visible()) {
         _uCtWorkspaceBrowser->browse_path(fsPath, true/*isDir*/);
     }
+}
+
+int CtMainWin::mirror_sync_dir_to_nodes(const std::string& fsPath, const bool recursive)
+{
+    static constexpr int kMaxNewNodes = 2000;
+    const std::string root = _mirror_mount_root();
+    if (root.empty() or fsPath.empty() or not _uCtTreestore) {
+        return 0;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_chain_from_path(fsPath);
+    if (chain.empty() and fsPath != root) {
+        return 0; // outside the instance folder
+    }
+    CtTreeStore& ts = get_tree_store();
+    Gtk::TreeModel::iterator parentIter;
+    Gtk::TreeModel::iterator lastIter;
+    int created = 0;
+    // top-down: every folder of the path must have its node, missing ones are added
+    for (const Glib::ustring& name : chain) {
+        Gtk::TreeModel::iterator found;
+        const Gtk::TreeNodeChildren level = parentIter ? parentIter->children() : ts.get_store()->children();
+        for (auto& row : level) {
+            // byte-wise compare: Glib::ustring's operator== applies unicode
+            // normalization, which reports equal-looking CJK names as different
+            if (ts.to_ct_tree_iter(row).get_node_name().raw() == name.raw()) {
+                found = row;
+                break;
+            }
+        }
+        if (not found) {
+            if (created >= kMaxNewNodes) {
+                spdlog::warn("mirror sync stopped after {} new nodes ({})", created, fsPath);
+                break;
+            }
+            CtNodeData nodeData{};
+            nodeData.name = name;
+            nodeData.syntax = CtConst::RICH_TEXT_ID;
+            nodeData.pTextBuffer = get_new_text_buffer();
+            nodeData.tsCreation = nodeData.tsLastSave = std::time(nullptr);
+            nodeData.nodeId = ts.node_id_get();
+            found = parentIter ? ts.append_node(&nodeData, &parentIter) : ts.append_node(&nodeData);
+            ts.to_ct_tree_iter(found).pending_new_db_node();
+            ++created;
+        }
+        parentIter = found;
+        lastIter = found;
+    }
+    if (created > 0 and lastIter) {
+        ts.nodes_sequences_fix(lastIter->parent(), false);
+        update_window_save_needed();
+    }
+    if (not chain.empty() and not recursive) {
+        return created; // only the folder itself was requested
+    }
+    if (created >= kMaxNewNodes) {
+        return created;
+    }
+    // each subfolder mirrors a child node as well (folders copied in from the OS);
+    // for the instance folder itself this walks its direct children only
+    try {
+        Glib::Dir dir{fsPath};
+        for (const std::string& childName : dir) {
+            const std::string childPath = Glib::build_filename(fsPath, childName);
+            if (not Glib::file_test(childPath, Glib::FILE_TEST_IS_DIR)) {
+                continue;
+            }
+            created += mirror_sync_dir_to_nodes(childPath, recursive);
+            if (created >= kMaxNewNodes) {
+                break;
+            }
+        }
+    }
+    catch (const Glib::Error& e) {
+        spdlog::warn("mirror sync cannot list {}: {}", fsPath, e.what().raw());
+    }
+    return created;
 }
 
 void CtMainWin::mirror_rename_folder_for_node(const std::vector<Glib::ustring>& oldChain, const Glib::ustring& newName)

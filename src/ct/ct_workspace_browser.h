@@ -62,7 +62,8 @@ public:
     void rename_path(const std::string& path);
     void delete_paths(const std::vector<std::string>& paths);
     void open_in_powershell(const std::string& dirPath);
-    void refresh() { _refresh_current(); }
+    // re-read the browsed directory and mirror folders added outside the app
+    void refresh();
     // drop the browsed path/entries without changing visibility (instance closed)
     void clear_view();
     std::string current_dir() const;
