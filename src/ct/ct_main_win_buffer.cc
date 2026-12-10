@@ -588,28 +588,14 @@ void CtMainWin::switch_buffer_text_source(Glib::RefPtr<Gtk::TextBuffer> pTextBuf
 
 void CtMainWin::text_view_apply_cursor_position(CtTreeIter& treeIter, const int cursor_pos, const int v_adj_val)
 {
-    if (not treeIter) {
+    (void)treeIter;
+    (void)cursor_pos;
+    // Do not restore the text cursor here: with a freshly attached buffer GTK can
+    // walk an inconsistent text layout and abort. The vertical scroll position is
+    // safe to restore, the cursor simply starts at the beginning of the node.
+    if (not _scrolledwindowText.get_visible()) {
         return;
     }
-    Glib::RefPtr<Gtk::TextBuffer> pTextBuffer = treeIter.get_node_text_buffer();
-    if (not pTextBuffer) {
-        return;
-    }
-    const int end_offset = pTextBuffer->end().get_offset();
-    const int safe_cursor_pos = cursor_pos < 0 ? 0 : (cursor_pos > end_offset ? end_offset : cursor_pos);
-    Gtk::TextIter textIter = pTextBuffer->get_iter_at_offset(safe_cursor_pos);
-    // if (static_cast<bool>(textIter)) <- don't check because iter at the end returns false
-
-    pTextBuffer->place_cursor(textIter);
-
-    if (not _scrolledwindowText.get_realized()) {
-        return;
-    }
-    #if GTKMM_MAJOR_VERSION < 4 && !defined(GTKMM_DISABLE_DEPRECATED)
-    while (gtk_events_pending()) gtk_main_iteration();
-    #else
-    while (g_main_context_pending(nullptr)) g_main_context_iteration(nullptr, false);
-    #endif
     const auto pVAdjustment = _scrolledwindowText.get_vadjustment();
     if (not pVAdjustment) {
         return;

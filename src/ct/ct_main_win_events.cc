@@ -47,9 +47,11 @@ void CtMainWin::_on_treeview_cursor_changed()
             pTextBuffer->set_modified(false);
             _ctStateMachine.update_state(_prevTreeIter);
         }
-        const int scr = round(_scrolledwindowText.get_vadjustment()->get_value());
+        if (auto pVAdjustment = _scrolledwindowText.get_vadjustment()) {
+            const int scr = round(pVAdjustment->get_value());
+            _nodesVScrollPos[prevNodeIdDataHolder] = scr;
+        }
         const int cur = pTextBuffer->property_cursor_position();
-        _nodesVScrollPos[prevNodeIdDataHolder] = scr;
         _nodesCursorPos[prevNodeIdDataHolder] = cur;
         //spdlog::debug("W[{}] scr={}, cur={}", prevNodeIdDataHolder, scr, cur);
     }
