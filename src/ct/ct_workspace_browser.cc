@@ -774,13 +774,9 @@ void CtWorkspaceBrowser::refresh()
     if (_pCtMainWin) {
         const std::string root = _pCtMainWin->mirror_root_for_doc();
         if (not root.empty()) {
-            // the browsed folder with all its subfolders ...
-            int created = 0;
-            if (_currIsDir and not _currPath.empty() and _currPath != root) {
-                created += _pCtMainWin->mirror_sync_dir_to_nodes(_currPath, true/*recursive*/);
-            }
-            // ... plus folders dropped next to the .ctb (they become top-level nodes)
-            created += _pCtMainWin->mirror_sync_dir_to_nodes(root, false/*recursive*/);
+            // walk the whole instance folder recursively: a folder copied in from
+            // the OS becomes a node together with every subfolder inside it
+            const int created = _pCtMainWin->mirror_sync_dir_to_nodes(root, true/*recursive*/);
             if (created > 0) {
                 spdlog::debug("workspace refresh mirrored {} new node(s) under {}", created, root);
                 // a legacy document becomes mirror-managed once the user has
