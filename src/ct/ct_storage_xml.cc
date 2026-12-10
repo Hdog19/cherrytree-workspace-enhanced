@@ -720,7 +720,9 @@ CtAnchoredWidget* CtStorageXmlHelper::_create_image_from_xml(xmlpp::Element* xml
                                   pathLast};
     }
     const Glib::ustring link = xml_element->get_attribute_value("link");
-    return new CtImagePng{_pCtMainWin, rawBlob, link, charOffset, justification};
+    const Glib::ustring scaleStr = xml_element->get_attribute_value("scale");
+    const int scalePct = scaleStr.empty() ? 100 : std::stoi(scaleStr);
+    return new CtImagePng{_pCtMainWin, rawBlob, link, charOffset, justification, scalePct};
 }
 
 CtAnchoredWidget* CtStorageXmlHelper::_create_codebox_from_xml(xmlpp::Element* xml_element,

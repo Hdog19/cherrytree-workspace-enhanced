@@ -334,6 +334,18 @@ void CtActions::image_edit()
     _image_edit_dialog(curr_image_anchor->get_pixbuf(), iter_insert, &iter_bound);
 }
 
+void CtActions::image_set_scale(int pct)
+{
+    if (not curr_image_anchor) {
+        return;
+    }
+    if (not _is_curr_node_not_read_only_or_error()) {
+        return;
+    }
+    curr_image_anchor->set_scale_pct(pct);
+    _pCtMainWin->update_window_save_needed(CtSaveNeededUpdType::nbuf, true/*new_machine_state*/);
+}
+
 void CtActions::image_cut()
 {
     Gtk::TextIter iter = _curr_buffer()->get_iter_at_child_anchor(curr_image_anchor->getTextChildAnchor());

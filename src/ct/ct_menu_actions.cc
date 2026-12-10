@@ -602,6 +602,14 @@ void CtMenu::init_actions(CtActions* pActions)
             _("Delete the Selected Image"), sigc::mem_fun(*pActions, &CtActions::image_delete)});
         _actions.push_back(CtMenuAction{others_cat, "img_link_edit", "ct_link_handle", _("Edit _Link..."), None,
             _("Edit the Link Associated to the Image"), sigc::mem_fun(*pActions, &CtActions::image_link_edit)});
+        _actions.push_back(CtMenuAction{others_cat, "img_size_100", "", _("Image Width 100%"), None,
+            _("Show the image at the full width of the text column"), [pActions]() { pActions->image_set_scale(100); }});
+        _actions.push_back(CtMenuAction{others_cat, "img_size_75", "", _("Image Width 75%"), None,
+            _("Show the image at 75% of the text column width"), [pActions]() { pActions->image_set_scale(75); }});
+        _actions.push_back(CtMenuAction{others_cat, "img_size_50", "", _("Image Width 50%"), None,
+            _("Show the image at 50% of the text column width"), [pActions]() { pActions->image_set_scale(50); }});
+        _actions.push_back(CtMenuAction{others_cat, "img_size_25", "", _("Image Width 25%"), None,
+            _("Show the image at 25% of the text column width"), [pActions]() { pActions->image_set_scale(25); }});
         _actions.push_back(CtMenuAction{others_cat, "img_link_dismiss", "ct_clear", _("D_ismiss Link"), None,
             _("Dismiss the Link Associated to the Image"), sigc::mem_fun(*pActions, &CtActions::image_link_dismiss)});
         _actions.push_back(CtMenuAction{others_cat, "toggle_show_mainwin", CtConst::APP_NAME, _("Show/Hide _CherryTree"), None,

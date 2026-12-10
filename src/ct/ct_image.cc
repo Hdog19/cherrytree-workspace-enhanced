@@ -36,8 +36,10 @@ CtImage::CtImage(CtMainWin* pCtMainWin,
                  const std::string& rawBlob,
                  const char* mimeType,
                  const int charOffset,
-                 const std::string& justification)
+                 const std::string& justification,
+                 const int scalePct)
  : CtAnchoredWidget{pCtMainWin, charOffset, justification}
+ , _scalePct{scalePct}
 {
     Glib::RefPtr<Gdk::PixbufLoader> rPixbufLoader = Gdk::PixbufLoader::create(mimeType, true);
     rPixbufLoader->write(reinterpret_cast<const guint8*>(rawBlob.c_str()), rawBlob.size());
@@ -57,8 +59,10 @@ CtImage::CtImage(CtMainWin* pCtMainWin,
                  const char* stockImage,
                  const int size,
                  const int charOffset,
-                 const std::string& justification)
+                 const std::string& justification,
+                 const int scalePct)
  : CtAnchoredWidget{pCtMainWin, charOffset, justification}
+ , _scalePct{scalePct}
 {
     #if GTKMM_MAJOR_VERSION < 4
     _rPixbuf = _pCtMainWin->get_icon_theme()->load_icon(stockImage, size);
@@ -82,8 +86,10 @@ CtImage::CtImage(CtMainWin* pCtMainWin,
 CtImage::CtImage(CtMainWin* pCtMainWin,
                  Glib::RefPtr<Gdk::Pixbuf> pixBuf,
                  const int charOffset,
-                 const std::string& justification)
+                 const std::string& justification,
+                 const int scalePct)
  : CtAnchoredWidget{pCtMainWin, charOffset, justification}
+ , _scalePct{scalePct}
 {
     _rPixbuf = pixBuf;
 
@@ -130,6 +136,10 @@ void CtImage::apply_width_height(const int parentTextWidth)
     if (maxW < 120) {
         maxW = 120;
     }
+    // user selected relative width (100 = fill the column, 25 = a quarter of it)
+    if (_scalePct > 0 and _scalePct < 100) {
+        maxW = std::max(60, maxW * _scalePct / 100);
+    }
     // small images keep their natural size, only oversized ones are scaled down
     const int targetW = std::min(origW, maxW);
     // HiDPI: render the pixbuf at device resolution and let the widget show it
@@ -150,6 +160,19 @@ void CtImage::apply_width_height(const int parentTextWidth)
         _image.set_size_request(targetW, targetH);
     }
     _image.queue_resize();
+}
+
+void CtImage::set_scale_pct(const int pct)
+{
+    const int clamped = std::min(100, pct);
+    if (clamped == _scalePct) {
+        return;
+    }
+    _scalePct = clamped;
+    _dispWidth = -1; // force a re-layout with the new relative width
+    if (_pCtMainWin) {
+        apply_width_height(_pCtMainWin->get_text_view().mm().get_allocation().get_width());
+    }
 }
 
 // double click preview: fit the original image into most of the screen
@@ -205,8 +228,9 @@ CtImagePng::CtImagePng(CtMainWin* pCtMainWin,
                        const std::string& rawBlob,
                        const Glib::ustring& link,
                        const int charOffset,
-                       const std::string& justification)
- : CtImage{pCtMainWin, rawBlob, "image/png", charOffset, justification}
+                       const std::string& justification,
+                       const int scalePct)
+ : CtImage{pCtMainWin, rawBlob, "image/png", charOffset, justification, scalePct}
  , _link{link}
 {
 #if GTKMM_MAJOR_VERSION < 4
@@ -219,8 +243,9 @@ CtImagePng::CtImagePng(CtMainWin* pCtMainWin,
                        Glib::RefPtr<Gdk::Pixbuf> pixBuf,
                        const Glib::ustring& link,
                        const int charOffset,
-                       const std::string& justification)
- : CtImage{pCtMainWin, pixBuf, charOffset, justification}
+                       const std::string& justification,
+                       const int scalePct)
+ : CtImage{pCtMainWin, pixBuf, charOffset, justification, scalePct}
  , _link{link}
 {
 #if GTKMM_MAJOR_VERSION < 4
@@ -247,6 +272,9 @@ void CtImagePng::to_xml(xmlpp::Element* p_node_parent,
     p_image_node->set_attribute("char_offset", std::to_string(_charOffset+offset_adjustment));
     p_image_node->set_attribute(CtConst::TAG_JUSTIFICATION, _justification);
     p_image_node->set_attribute("link", _link);
+    if (_scalePct != 100) {
+        p_image_node->set_attribute("scale", std::to_string(_scalePct));
+    }
     if (multifile_dir.empty()) {
         std::string encodedBlob;
         if (not storage_cache or not storage_cache->get_cached_image(this, encodedBlob)) {
@@ -287,6 +315,7 @@ bool CtImagePng::to_sqlite(sqlite3* pDb, const gint64 node_id, const int offset_
         sqlite3_bind_text(p_stmt, 6, "", -1, SQLITE_STATIC); // filename
         sqlite3_bind_text(p_stmt, 7, link.c_str(), link.size(), SQLITE_STATIC);
         sqlite3_bind_int64(p_stmt, 8, 0); // time
+        sqlite3_bind_int64(p_stmt, 9, _scalePct); // relative display width
         if (sqlite3_step(p_stmt) != SQLITE_DONE) {
             spdlog::error("{}: {}", CtStorageSqlite::ERR_SQLITE_STEP, sqlite3_errmsg(pDb));
             retVal = false;

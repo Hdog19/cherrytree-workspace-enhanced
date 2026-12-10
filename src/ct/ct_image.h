@@ -35,16 +35,19 @@ public:
             const std::string& rawBlob,
             const char* mimeType,
             const int charOffset,
-            const std::string& justification);
+            const std::string& justification,
+            const int scalePct = 100);
     CtImage(CtMainWin* pCtMainWin,
             const char* stockImage,
             const int size,
             const int charOffset,
-            const std::string& justification);
+            const std::string& justification,
+            const int scalePct = 100);
     CtImage(CtMainWin* pCtMainWin,
             Glib::RefPtr<Gdk::Pixbuf> pixBuf,
             const int charOffset,
-            const std::string& justification);
+            const std::string& justification,
+            const int scalePct = 100);
     ~CtImage() override {}
 
     void apply_width_height(const int parentTextWidth) override;
@@ -54,12 +57,16 @@ public:
     void save(const fs::path& file_name, const Glib::ustring& type);
     Glib::RefPtr<Gdk::Pixbuf> get_pixbuf() const { return _rPixbuf; }
     void show_preview();
+    // display width as a percentage of the text column (100 = full width)
+    int  get_scale_pct() const { return _scalePct; }
+    void set_scale_pct(const int pct);
 
 protected:
     Gtk::Image _image;
     Glib::RefPtr<Gdk::Pixbuf> _rPixbuf;
     int _dispWidth{-1}; // width of the currently displayed (scaled) pixbuf
     int _dispFactor{1}; // device scale the displayed pixbuf was rendered for
+    int _scalePct{100}; // user selected relative width
 };
 
 class CtImagePng : public CtImage
@@ -69,12 +76,14 @@ public:
                const std::string& rawBlob,
                const Glib::ustring& link,
                const int charOffset,
-               const std::string& justification);
+               const std::string& justification,
+               const int scalePct = 100);
     CtImagePng(CtMainWin* pCtMainWin,
                Glib::RefPtr<Gdk::Pixbuf> pixBuf,
                const Glib::ustring& link,
                const int charOffset,
-               const std::string& justification);
+               const std::string& justification,
+               const int scalePct = 100);
     ~CtImagePng() override {}
 
     void to_xml(xmlpp::Element* p_node_parent, const int offset_adjustment, CtStorageCache* cache, const std::string& multifile_dir) override;

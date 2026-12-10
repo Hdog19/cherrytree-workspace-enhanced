@@ -575,6 +575,11 @@ const char* CtMenu::_get_popup_menu_ui_str_image()
   <menuitem action='img_edit'/>
   <menuitem action='img_save'/>
   <separator/>
+  <menuitem action='img_size_100'/>
+  <menuitem action='img_size_75'/>
+  <menuitem action='img_size_50'/>
+  <menuitem action='img_size_25'/>
+  <separator/>
   <menuitem action='img_link_edit'/>
   <menuitem action='img_link_dismiss'/>
 </popup>

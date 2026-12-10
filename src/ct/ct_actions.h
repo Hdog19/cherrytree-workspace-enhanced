@@ -475,6 +475,7 @@ public:
     void image_delete();
     void image_link_edit();
     void image_link_dismiss();
+    void image_set_scale(int pct);
     void toggle_show_hide_main_window();
 
     void link_clicked(const Glib::ustring& tag_property_value, bool from_wheel);

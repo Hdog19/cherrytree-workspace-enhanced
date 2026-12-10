@@ -93,10 +93,11 @@ const char CtStorageSqlite::TABLE_IMAGE_CREATE[]{"CREATE TABLE image ("
 "png BLOB,"
 "filename TEXT,"
 "link TEXT,"
-"time INTEGER"
+"time INTEGER,"
+"scale INTEGER DEFAULT 100"
 ")"
 };
-const char CtStorageSqlite::TABLE_IMAGE_INSERT[]{"INSERT INTO image VALUES(?,?,?,?,?,?,?,?)"};
+const char CtStorageSqlite::TABLE_IMAGE_INSERT[]{"INSERT INTO image (node_id, offset, justification, anchor, png, filename, link, time, scale) VALUES(?,?,?,?,?,?,?,?,?)"};
 const char CtStorageSqlite::TABLE_IMAGE_DELETE[]{"DELETE FROM image WHERE node_id=?"};
 
 const char CtStorageSqlite::TABLE_CHILDREN_CREATE[]{"CREATE TABLE children ("
@@ -584,7 +585,10 @@ void CtStorageSqlite::_image_from_db(const gint64& nodeId, std::list<CtAnchoredW
             }
             else {
                 const Glib::ustring link = safe_sqlite3_column_text(stmt, 6);
-                anchoredWidgets.push_back(new CtImagePng{_pCtMainWin, rawBlob, link, charOffset, justification});
+                // older databases get the column added by _fix_db_tables with NULL
+                const int scalePct = SQLITE_NULL == sqlite3_column_type(stmt, 8)
+                                     ? 100 : sqlite3_column_int64(stmt, 8);
+                anchoredWidgets.push_back(new CtImagePng{_pCtMainWin, rawBlob, link, charOffset, justification, scalePct});
             }
         }
     }
@@ -1001,7 +1005,7 @@ void CtStorageSqlite::_fix_db_tables()
 {
     const static std::vector<std::vector<std::string>> tables = {
         {"node", "ts_creation", "INTEGER", "ts_lastsave", "INTEGER"},
-        {"image", "filename", "TEXT", "link", "TEXT", "time", "TEXT"},
+        {"image", "filename", "TEXT", "link", "TEXT", "time", "TEXT", "scale", "INTEGER"},
         {"children", "master_id", "INTEGER"},
     };
     try {
