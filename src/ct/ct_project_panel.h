@@ -66,6 +66,10 @@ public:
     void          remove_note_shortcut(gint64 nodeId);
 
     const std::vector<std::string>& get_mounts() const { return _mountFolders; }
+    // document-level node<->folder mirror mode: old documents start with it off so
+    // that legacy trees are never pruned; enabling it persists in the sidecar
+    bool          get_mirror_mode() const { return _mirrorMode; }
+    void          set_mirror_mode(bool enabled) { _mirrorMode = enabled; _persist(); }
     // notebook-tree <-> workspace mirror link support
     sigc::signal<void(std::string)> signal_folder_selected; // a workspace folder got selected
     sigc::signal<void(std::string)> signal_folder_created;  // a workspace folder was created
@@ -146,6 +150,7 @@ protected:
 protected:
     CtMainWin* const _pCtMainWin;
     std::string      _docFilePath; // document the workspace belongs to; empty = no document
+    bool             _mirrorMode{false}; // full node/folder mirroring enabled for this document
     std::vector<std::string> _mountFolders;
     std::vector<gint64>      _noteShortcutIds;
     CtProjectPanelColumns _columns;

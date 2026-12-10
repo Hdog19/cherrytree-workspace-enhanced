@@ -246,6 +246,8 @@ public:
     void update_project_panel();
     void mirror_delete_folder_for_node(Gtk::TreeModel::iterator nodeIter); // node deleted -> drop the mirrored folder
     void mirror_rename_folder_for_node(const std::vector<Glib::ustring>& oldChain, const Glib::ustring& newName);
+    // file browser renamed a folder: rename the matching note node (mirror mode only)
+    void mirror_rename_folder_to_node(const std::string& oldPath, const std::string& newPath);
     void mirror_move_folder_for_node(Gtk::TreeModel::iterator oldIter, Gtk::TreeModel::iterator newIter);
     std::string mirror_root_for_doc() const { return _mirror_mount_root(); }
     void mirror_folder_created(const std::string& fsPath) { _mirror_on_folder_created(fsPath); }

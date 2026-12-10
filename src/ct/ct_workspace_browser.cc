@@ -11,6 +11,7 @@
 
 #include "ct_workspace_browser.h"
 #include "ct_main_win.h"
+#include "ct_project_panel.h"
 #include "ct_storage_control.h"
 #include "ct_filesystem.h"
 #include "ct_dialogs.h"
@@ -782,6 +783,12 @@ void CtWorkspaceBrowser::refresh()
             created += _pCtMainWin->mirror_sync_dir_to_nodes(root, false/*recursive*/);
             if (created > 0) {
                 spdlog::debug("workspace refresh mirrored {} new node(s) under {}", created, root);
+                // a legacy document becomes mirror-managed once the user has
+                // refreshed it into alignment; folder renames then follow the tree
+                CtProjectPanel* pPanel = _pCtMainWin->get_project_panel();
+                if (pPanel and not pPanel->get_mirror_mode()) {
+                    pPanel->set_mirror_mode(true);
+                }
             }
         }
     }
@@ -949,13 +956,21 @@ void CtWorkspaceBrowser::rename_path(const std::string& srcPath)
     if (name.empty() or name == oldName) {
         return;
     }
+    const stdfs::path dst = src.parent_path() / stdfs::path{name.raw()};
     std::error_code ec;
-    stdfs::rename(src, src.parent_path() / stdfs::path{name.raw()}, ec);
+    stdfs::rename(src, dst, ec);
     if (ec) {
         spdlog::warn("cannot rename {}: {}", srcPath, ec.message());
         return;
     }
     _refresh_dir_if_current(src.parent_path().string());
+    // mirror mode: renaming a folder renames its note node as well. Legacy
+    // documents keep their tree untouched so old data is never damaged.
+    if (_pCtMainWin and _pCtMainWin->get_project_panel()
+        and _pCtMainWin->get_project_panel()->get_mirror_mode()
+        and stdfs::is_directory(dst)) {
+        _pCtMainWin->mirror_rename_folder_to_node(srcPath, dst.string());
+    }
 }
 
 void CtWorkspaceBrowser::delete_paths(const std::vector<std::string>& paths)

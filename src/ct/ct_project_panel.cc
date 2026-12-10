@@ -223,6 +223,7 @@ bool CtProjectPanel::attach_to_doc(const std::string& docFilePath)
     // per-document sidecar state must not leak across documents
     _entryOrder.clear();
     _expandedFsPaths.clear();
+    _mirrorMode = false; // legacy documents keep mirroring off until refreshed once
     if (docFilePath.empty()) {
         // no document opened: start with an empty workspace
         set_workspace({}, {});
@@ -255,6 +256,10 @@ bool CtProjectPanel::attach_to_doc(const std::string& docFilePath)
                 for (const Glib::ustring& key : kf.get_keys("Expanded")) {
                     _expandedFsPaths.insert(_order_key_decode(key.raw()));
                 }
+            }
+            // optional key: old sidecars simply don't have it
+            if (kf.has_key("Workspace", "MirrorMode")) {
+                _mirrorMode = kf.get_boolean("Workspace", "MirrorMode");
             }
             set_workspace(mounts, shortcuts);
             return true;
@@ -346,6 +351,7 @@ void CtProjectPanel::_persist()
     }
     kf.set_string_list("Workspace", "mounts", mountStrs);
     kf.set_string_list("Workspace", "noteShortcuts", shortcutStrs);
+    kf.set_boolean("Workspace", "MirrorMode", _mirrorMode);
     // custom per-directory entry order (up/down buttons); keys are hex-encoded paths
     for (const auto& pair : _entryOrder) {
         kf.set_string_list("EntryOrder", _order_key_encode(pair.first),

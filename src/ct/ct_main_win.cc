@@ -2295,8 +2295,37 @@ int CtMainWin::mirror_sync_dir_to_nodes(const std::string& fsPath, const bool re
     return created;
 }
 
+void CtMainWin::mirror_rename_folder_to_node(const std::string& oldPath, const std::string& newPath)
+{
+    if (_mirrorBusy) {
+        return;
+    }
+    const std::vector<Glib::ustring> chain = _mirror_chain_from_path(oldPath);
+    if (chain.empty()) {
+        return;
+    }
+    Gtk::TreeModel::iterator nodeIter = _mirror_find_node_by_chain(chain);
+    if (not nodeIter) {
+        return; // legacy folder without a mirrored node: leave the tree untouched
+    }
+    const Glib::ustring newName = Glib::path_get_basename(newPath);
+    CtTreeIter ctIter = get_tree_store().to_ct_tree_iter(nodeIter);
+    if (ctIter.get_node_name().raw() == newName.raw()) {
+        return;
+    }
+    _mirrorBusy = true;
+    ctIter.set_node_name(newName);
+    get_tree_store().update_node_aux_icon(nodeIter);
+    ctIter.pending_edit_db_node_prop();
+    update_window_save_needed(CtSaveNeededUpdType::npro, false, &ctIter);
+    _mirrorBusy = false;
+}
+
 void CtMainWin::mirror_rename_folder_for_node(const std::vector<Glib::ustring>& oldChain, const Glib::ustring& newName)
 {
+    if (_mirrorBusy) {
+        return; // the folder was already renamed from the file browser side
+    }
     const std::string root = _mirror_mount_root();
     if (root.empty() or oldChain.empty()) {
         return;
