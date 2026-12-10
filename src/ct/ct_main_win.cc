@@ -1739,14 +1739,20 @@ void CtMainWin::update_project_panel()
     const std::string docPath = _uCtStorage ? _uCtStorage->get_file_path().string() : std::string{};
     // the panel itself is no longer packed into the layout (the note tree IS the
     // workspace tree now); it stays alive as the mount/monitor controller
-    _uCtProjectPanel->attach_to_doc(docPath);
+    const bool docChanged = _uCtProjectPanel->attach_to_doc(docPath);
     const std::string root = _mirror_mount_root();
     const bool showWorkspace = not root.empty() and _pCtConfig->rightSidebarVisible;
     const bool becameVisible = showWorkspace and not _uCtWorkspaceBrowser->get_visible();
-    // third column: the file manager always shows the instance root / node folder
+    // third column: the file manager always shows the instance root / node folder.
+    // Reset on document switch too, otherwise it keeps the previous document's
+    // last browsed subfolder and no longer matches the newly opened instance.
     _uCtWorkspaceBrowser->set_visible(showWorkspace);
-    if (becameVisible and not root.empty()) {
+    if (not root.empty() and (docChanged or becameVisible)) {
         _uCtWorkspaceBrowser->browse_path(root, true/*isDir*/);
+    }
+    if (docChanged and root.empty()) {
+        // instance closed: drop the stale path so the next document starts clean
+        _uCtWorkspaceBrowser->clear_view();
     }
 }
 

@@ -55,8 +55,9 @@ public:
     void          set_workspace(const std::vector<std::string>& mounts, const std::vector<gint64>& noteShortcuts);
     void          clear_workspace();
     // bind the panel to the currently opened document: loads <doc>.ctws sidecar next to it;
-    // empty path (no document) => empty workspace
-    void          attach_to_doc(const std::string& docFilePath);
+    // empty path (no document) => empty workspace. Returns true when the bound
+    // document actually changed (callers use this to reset the file browser root).
+    bool          attach_to_doc(const std::string& docFilePath);
 
     // mutate the workspace (also persists to config)
     bool          add_mount(const std::string& folderPath);     // false if invalid/duplicate

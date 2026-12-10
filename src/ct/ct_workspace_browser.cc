@@ -844,6 +844,14 @@ void CtWorkspaceBrowser::_show_list_menu(GdkEventButton* pEvent, const std::vect
 #endif
 }
 
+void CtWorkspaceBrowser::clear_view()
+{
+    _currPath.clear();
+    _currIsDir = true;
+    _rListStore->clear();
+    _clear_details();
+}
+
 std::string CtWorkspaceBrowser::current_dir() const
 {
     if (_currIsDir) {

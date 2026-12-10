@@ -214,10 +214,10 @@ void CtProjectPanel::clear_workspace()
     _persist();
 }
 
-void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
+bool CtProjectPanel::attach_to_doc(const std::string& docFilePath)
 {
     if (docFilePath == _docFilePath) {
-        return; // already showing this document's workspace
+        return false; // already showing this document's workspace
     }
     _docFilePath = docFilePath;
     // per-document sidecar state must not leak across documents
@@ -226,7 +226,7 @@ void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
     if (docFilePath.empty()) {
         // no document opened: start with an empty workspace
         set_workspace({}, {});
-        return;
+        return true;
     }
     Glib::KeyFile kf;
     try {
@@ -257,7 +257,7 @@ void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
                 }
             }
             set_workspace(mounts, shortcuts);
-            return;
+            return true;
         }
     }
     catch (const Glib::Error&) {
@@ -270,6 +270,7 @@ void CtProjectPanel::attach_to_doc(const std::string& docFilePath)
     if (not _mountFolders.empty() or not _noteShortcutIds.empty()) {
         _persist();
     }
+    return true;
 }
 
 std::string CtProjectPanel::_sidecar_path() const

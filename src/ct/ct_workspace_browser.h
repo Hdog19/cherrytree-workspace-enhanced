@@ -63,6 +63,8 @@ public:
     void delete_paths(const std::vector<std::string>& paths);
     void open_in_powershell(const std::string& dirPath);
     void refresh() { _refresh_current(); }
+    // drop the browsed path/entries without changing visibility (instance closed)
+    void clear_view();
     std::string current_dir() const;
 
 protected:
