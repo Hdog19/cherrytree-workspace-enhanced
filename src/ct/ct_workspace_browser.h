@@ -121,7 +121,7 @@ protected:
     static Glib::ustring _format_time(std::time_t t);
     static Glib::ustring _get_mtime_str(const std::string& path);
     static Glib::ustring _type_name_of(const std::string& path, bool isDir);
-    Glib::RefPtr<Gdk::Pixbuf> _get_icon(const std::string& path, bool isDir, int size = 16);
+    Glib::RefPtr<Gdk::Pixbuf> _get_icon(const std::string& path, bool isDir, int size = 16, int factor = 1);
     static bool _is_image(const std::string& path);
 
 protected:

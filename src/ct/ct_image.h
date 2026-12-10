@@ -59,6 +59,7 @@ protected:
     Gtk::Image _image;
     Glib::RefPtr<Gdk::Pixbuf> _rPixbuf;
     int _dispWidth{-1}; // width of the currently displayed (scaled) pixbuf
+    int _dispFactor{1}; // device scale the displayed pixbuf was rendered for
 };
 
 class CtImagePng : public CtImage

@@ -132,16 +132,22 @@ void CtImage::apply_width_height(const int parentTextWidth)
     }
     // small images keep their natural size, only oversized ones are scaled down
     const int targetW = std::min(origW, maxW);
-    if (targetW == _dispWidth) {
+    // HiDPI: render the pixbuf at device resolution and let the widget show it
+    // at the logical width, otherwise GTK stretches a 1x pixbuf and it looks blurry
+    const int factor = std::max(1, get_scale_factor());
+    if (targetW == _dispWidth and factor == _dispFactor) {
         return;
     }
     _dispWidth = targetW;
+    _dispFactor = factor;
     if (targetW >= origW) {
         _image.set(_rPixbuf);
+        _image.set_size_request(origW, origH);
     }
     else {
         const int targetH = std::max(1, (int)std::lround((double)origH * targetW / origW));
-        _image.set(_img_shrink(_rPixbuf, targetW, targetH));
+        _image.set(_img_shrink(_rPixbuf, targetW * factor, targetH * factor));
+        _image.set_size_request(targetW, targetH);
     }
     _image.queue_resize();
 }

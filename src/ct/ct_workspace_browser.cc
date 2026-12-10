@@ -36,6 +36,10 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _listView.set_model(_rListStore);
     Gtk::TreeViewColumn* pIconColumn = Gtk::manage(new Gtk::TreeViewColumn{});
     pIconColumn->pack_start(_columns.colIcon, false);
+    // fixed logical size: the pixbuf is rendered at device resolution (HiDPI)
+    if (auto* pIconCell = dynamic_cast<Gtk::CellRendererPixbuf*>(pIconColumn->get_first_cell())) {
+        pIconCell->set_fixed_size(16, 16);
+    }
     _listView.append_column(*pIconColumn);
     _listView.append_column("名称", _columns.colName);
     _listView.get_column(1)->set_expand(true);
@@ -614,20 +618,21 @@ static Glib::RefPtr<Gdk::Pixbuf> shrink_smooth(const Glib::RefPtr<Gdk::Pixbuf>& 
 Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_entry_pixbuf(const std::string& path, bool isDir)
 {
     const int size = _view_icon_size();
+    const int factor = std::max(1, get_scale_factor());
     if (_viewMode == ViewMode::Details) {
-        return _get_icon(path, isDir, size);
+        return _get_icon(path, isDir, size, factor);
     }
     // icons view: always produce a portrait tile so the grid stays uniform
     const int boxW = size;
     const int boxH = size * 4 / 3;
     Glib::RefPtr<Gdk::Pixbuf> src;
     if (not isDir and _is_image(path)) {
-        src = _load_thumbnail(path, boxW, boxH);
+        src = _load_thumbnail(path, boxW * factor, boxH * factor);
     }
     if (not src) {
-        src = _get_icon(path, isDir, size);
+        src = _get_icon(path, isDir, size, factor);
     }
-    return _fit_portrait(src, boxW, boxH);
+    return _fit_portrait(src, boxW * factor, boxH * factor);
 }
 
 Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_fit_portrait(const Glib::RefPtr<Gdk::Pixbuf>& src, int boxW, int boxH)
@@ -1273,7 +1278,7 @@ Glib::ustring CtWorkspaceBrowser::_type_name_of(const std::string& path, bool is
     return "文件";
 }
 
-Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_get_icon(const std::string& path, bool isDir, int size)
+Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_get_icon(const std::string& path, bool isDir, int size, int factor)
 {
     Glib::RefPtr<Gtk::IconTheme> rIconTheme = Gtk::IconTheme::get_default();
     std::string iconName = isDir ? "folder" : "text-x-generic";
@@ -1291,7 +1296,9 @@ Glib::RefPtr<Gdk::Pixbuf> CtWorkspaceBrowser::_get_icon(const std::string& path,
     }
     catch (...) {}
     try {
-        return rIconTheme->load_icon(iconName, size);
+        // HiDPI: load the icon at device resolution; the cell renderer shows it
+        // at the logical size (fixed_size) so it stays sharp on scaled displays
+        return rIconTheme->load_icon(iconName, size * factor);
     }
     catch (...) {
         return Glib::RefPtr<Gdk::Pixbuf>{};

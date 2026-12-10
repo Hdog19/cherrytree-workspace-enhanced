@@ -148,19 +148,15 @@ void CtMainWin::_on_treeview_event_after(GdkEvent* event)
             _uCtTreeview->expand_row(path, true);
     }
     else if (event->type == GDK_2BUTTON_PRESS and event->button.button == 1) {
-        // _on_treeview_row_activated works better for double-click
-        // but it doesn't work with one click
-        // in this case use real double click
-        if (_pCtConfig->treeClickExpand) {
-            Gtk::TreePath path_at_click;
-            if (get_tree_view().get_path_at_pos((int)event->button.x, (int)event->button.y, path_at_click)) {
-                if (path_at_click == get_tree_store().get_path(curr_tree_iter()))
-                {
-                    if (_uCtTreeview->row_expanded(path_at_click))
-                        _uCtTreeview->collapse_row(path_at_click);
-                    else
-                        _uCtTreeview->expand_row(path_at_click, false);
-                }
+        // GTK3 row-activated is not emitted reliably here, so the double-click
+        // toggle is done directly: double-click expands or collapses the row
+        Gtk::TreePath path_at_click;
+        if (get_tree_view().get_path_at_pos((int)event->button.x, (int)event->button.y, path_at_click)) {
+            if (_uCtTreeview->row_expanded(path_at_click)) {
+                _uCtTreeview->collapse_row(path_at_click);
+            }
+            else {
+                _uCtTreeview->expand_row(path_at_click, false);
             }
         }
     }
@@ -172,9 +168,7 @@ void CtMainWin::_on_treeview_event_after(GdkEvent* event)
 
 void CtMainWin::_on_treeview_row_activated(const Gtk::TreeModel::Path& path, Gtk::TreeViewColumn*)
 {
-    // _on_treeview_row_activated works better for double-click
-    // but it doesn't work with one click
-    // in this case use real double click
+    // kept for reference: double-click is handled in _on_treeview_event_after
     if (_pCtConfig->treeClickExpand)
         return;
     if (_uCtTreeview->row_expanded(path))
