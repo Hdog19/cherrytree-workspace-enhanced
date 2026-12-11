@@ -126,6 +126,27 @@ bool CtMainWin::_on_window_key_press_event(GdkEventKey* event)
 void CtMainWin::_on_treeview_event_after(GdkEvent* event)
 {
     if (event->type == GDK_BUTTON_PRESS and event->button.button == 1) {
+        // clicking the node icon opens the folder mirrored for that node
+        Gtk::TreePath pathAtClick;
+        Gtk::TreeViewColumn* pColAtClick{nullptr};
+        int cellX{0}, cellY{0};
+        if (get_tree_view().get_path_at_pos((int)event->button.x, (int)event->button.y,
+                                            pathAtClick, pColAtClick, cellX, cellY) and pColAtClick) {
+            const auto cells = pColAtClick->get_cells();
+            if (not cells.empty()) {
+                const int scale = get_tree_view().get_scale_factor();
+                const int iconPx = get_tree_store().get_tree_icon_size() * scale;
+                // cellX is the click's physical x inside the tree widget. The cherry
+                // icon is the first renderer, just after the expander/indent slot;
+                // its centre sits ~3.5 icon widths from the widget's left edge.
+                const int iconLeft = iconPx * 3 - 2;
+                if (cellX >= iconLeft and cellX < iconLeft + iconPx + 4) {
+                    get_tree_view().set_cursor(pathAtClick);
+                    open_current_node_folder();
+                    return;
+                }
+            }
+        }
         if (_pCtConfig->treeClickFocusText) {
             _ctTextview.mm().grab_focus();
         }
