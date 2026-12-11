@@ -126,26 +126,6 @@ bool CtMainWin::_on_window_key_press_event(GdkEventKey* event)
 void CtMainWin::_on_treeview_event_after(GdkEvent* event)
 {
     if (event->type == GDK_BUTTON_PRESS and event->button.button == 1) {
-        // clicking the folder icon opens the node's mirrored folder
-        Gtk::TreeModel::Path pathAtClick;
-        Gtk::TreeViewColumn* pColAtClick{nullptr};
-        int cellX{0}, cellY{0};
-        if (get_tree_view().get_path_at_pos((int)event->button.x, (int)event->button.y,
-                                            pathAtClick, pColAtClick, cellX, cellY) and pColAtClick) {
-            const auto cells = pColAtClick->get_cells();
-            if (not cells.empty()) {
-                // folder icon is the first renderer; with expanders hidden it starts
-                // after the per-level indentation and is exactly one icon wide
-                const int depth = std::max(0, static_cast<int>(pathAtClick.size()) - 1);
-                const int indent = depth * 10; // matches set_level_indentation(10)
-                const int iconSize = get_tree_store().get_tree_icon_size();
-                if (cellX >= indent and cellX < indent + iconSize) {
-                    get_tree_view().set_cursor(pathAtClick);
-                    open_current_node_folder();
-                    return;
-                }
-            }
-        }
         if (_pCtConfig->treeClickFocusText) {
             _ctTextview.mm().grab_focus();
         }

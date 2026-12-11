@@ -29,44 +29,6 @@
 #include "ct_actions.h"
 #include "ct_logging.h"
 
-namespace {
-// Recolour a themed folder icon into a level tint while preserving its shading.
-// The pixbuf is loaded at device resolution so the coloured result stays sharp.
-Glib::RefPtr<Gdk::Pixbuf> _tint_folder_icon(const Glib::RefPtr<Gdk::Pixbuf>& src, int r, int g, int b)
-{
-    if (not src) {
-        return src;
-    }
-    const int w = src->get_width();
-    const int h = src->get_height();
-    const bool hasAlpha = src->get_has_alpha();
-    const int srcStride = src->get_rowstride();
-    const int srcChannels = src->get_n_channels();
-    auto out = Gdk::Pixbuf::create(Gdk::COLORSPACE_RGB, hasAlpha, 8, w, h);
-    const guchar* pSrc = src->get_pixels();
-    guchar* pDst = out->get_pixels();
-    const int dstStride = out->get_rowstride();
-    const int dstChannels = out->get_n_channels();
-    for (int y = 0; y < h; ++y) {
-        const guchar* srow = pSrc + y * srcStride;
-        guchar* drow = pDst + y * dstStride;
-        for (int x = 0; x < w; ++x) {
-            const guchar* s = srow + x * srcChannels;
-            guchar* d = drow + x * dstChannels;
-            const double lum = (0.299 * s[0] + 0.587 * s[1] + 0.114 * s[2]) / 255.0;
-            const double shade = 0.55 + 0.75 * lum;
-            d[0] = static_cast<guchar>(std::min(255.0, r * shade));
-            d[1] = static_cast<guchar>(std::min(255.0, g * shade));
-            d[2] = static_cast<guchar>(std::min(255.0, b * shade));
-            if (hasAlpha) {
-                d[3] = s[3];
-            }
-        }
-    }
-    return out;
-}
-} // namespace
-
 #if GTKMM_MAJOR_VERSION >= 4
 namespace {
 void gtk4_refresh_anchored_widgets(Gtk::TextView& textView,
@@ -961,11 +923,8 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
     pColumns->pack_start(_columns.rColPixbuf, /*expand=*/false);
     pColumns->pack_start(_columns.rColPixbufAux, /*expand=*/false);
     pColumns->pack_start(_columns.colNodeName);
-    pColumns->set_spacing(1);
+    pColumns->set_spacing(2);
     pColumns->set_expand(true);
-    // compact tree: no expander arrows, the folder icon doubles as open/closed cue
-    pTreeView->set_show_expanders(false);
-    pTreeView->set_level_indentation(10);
     pTreeView->append_column(*pColumns);
 
     Gtk::TreeViewColumn* pTVCol0 = pTreeView->get_column(CtTreeView::TITLE_COL_NUM);
@@ -978,18 +937,9 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
         }
     };
     if (not cellRenderers0.empty()) {
-        if (auto* pPixCell = dynamic_cast<Gtk::CellRendererPixbuf*>(cellRenderers0[0])) {
-            const int logicalSize = get_tree_icon_size();
-            pPixCell->set_fixed_size(logicalSize, logicalSize);
-        }
         pTVCol0->set_cell_data_func(
             *cellRenderers0[0],
-            [this, pTreeView, applyShading](Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& treeIter){
-                const Gtk::TreeModel::Path path = _rTreeStore->get_path(treeIter);
-                const int depth = std::max(0, _rTreeStore->iter_depth(treeIter));
-                if (auto* pPixCell = dynamic_cast<Gtk::CellRendererPixbuf*>(pCell)) {
-                    pPixCell->property_pixbuf() = _get_folder_icon(depth, pTreeView->row_expanded(path));
-                }
+            [applyShading](Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& treeIter){
                 applyShading(pCell, treeIter);
             }
         );
@@ -1029,11 +979,6 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
             }
         }
     }
-    // the folder icon reflects the expanded state, so redraw the row when it toggles
-    pTreeView->signal_row_expanded().connect(
-        [pTreeView](const Gtk::TreeModel::iterator&, const Gtk::TreeModel::Path&) { pTreeView->queue_draw(); });
-    pTreeView->signal_row_collapsed().connect(
-        [pTreeView](const Gtk::TreeModel::iterator&, const Gtk::TreeModel::Path&) { pTreeView->queue_draw(); });
 }
 
 void CtTreeStore::text_view_apply_textbuffer(CtTreeIter& treeIter, CtTextView* pCtTextView)
@@ -1162,55 +1107,8 @@ int CtTreeStore::get_tree_icon_size() const
     return _cached_icon_size;
 }
 
-Glib::RefPtr<Gdk::Pixbuf> CtTreeStore::_get_folder_icon(int nodeDepth, bool expanded)
-{
-    const int logicalSize = get_tree_icon_size();
-    const int factor = std::max(1, _pCtMainWin->get_tree_view().get_scale_factor());
-    if (logicalSize != _cached_folder_size or factor != _cached_folder_factor) {
-        _cached_folder_size = logicalSize;
-        _cached_folder_factor = factor;
-        _folderPixbufs = FolderPixbufs{};
-    }
-    const int level = ((nodeDepth % 3) + 3) % 3;
-    const int openIdx = expanded ? 1 : 0;
-    if (_folderPixbufs[level][openIdx]) {
-        return _folderPixbufs[level][openIdx];
-    }
-
-    static const char* folderIcons[2] = {"folder", "folder-open"};
-    static const int levelColors[3][3] = {{74, 144, 217}, {92, 184, 92}, {240, 173, 78}};
-    Glib::RefPtr<Gdk::Pixbuf> base;
-#if GTKMM_MAJOR_VERSION < 4
-    try {
-        base = _pCtMainWin->get_icon_theme()->load_icon(folderIcons[openIdx], logicalSize * factor);
-    }
-    catch (...) {}
-    if (not base) {
-        try {
-            base = _pCtMainWin->get_icon_theme()->load_icon("ct_directory", logicalSize * factor);
-        }
-        catch (...) {}
-    }
-#else
-    try {
-        base = Gdk::Pixbuf::create_from_resource("/icons/ct_directory.svg",
-                                                 logicalSize * factor, logicalSize * factor, false);
-    }
-    catch (...) {}
-#endif
-    if (base) {
-        _folderPixbufs[level][openIdx] = _tint_folder_icon(base, levelColors[level][0],
-                                                            levelColors[level][1], levelColors[level][2]);
-    }
-    return _folderPixbufs[level][openIdx];
-}
-
 Glib::RefPtr<Gdk::Pixbuf> CtTreeStore::_get_node_icon(int nodeDepth, const std::string &syntax, guint32 customIconId)
 {
-    // the compact tree uses folder icons tinted by depth instead of the cherry set
-    if (0 == customIconId and CtConst::NODE_ICON_TYPE_NONE != _pCtMainWin->get_ct_config()->nodesIcons) {
-        return _get_folder_icon(nodeDepth, false);
-    }
     const char* stock_id = get_node_icon(nodeDepth, syntax, customIconId);
     const int icon_size = get_tree_icon_size();
     #if GTKMM_MAJOR_VERSION < 4
