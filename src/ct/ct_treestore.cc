@@ -361,7 +361,9 @@ void CtTreeStore::on_node_name_edited(const Glib::ustring& path, const Glib::ust
     std::reverse(oldChain.begin(), oldChain.end());
     ctIter.set_node_name(new_text);
     update_node_aux_icon(ctIter);
-    _pCtMainWin->update_window_save_needed();
+    // an inline rename is a node property change: register it for persistence,
+    // otherwise only the TreeStore shows the new name and the .ctb keeps the old one
+    _pCtMainWin->update_window_save_needed(CtSaveNeededUpdType::npro, false, &ctIter);
     _pCtMainWin->mirror_rename_folder_for_node(oldChain, new_text);
 }
 void CtTreeIter::set_node_name(const Glib::ustring& node_name)
