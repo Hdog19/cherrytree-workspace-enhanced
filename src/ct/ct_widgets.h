@@ -153,12 +153,15 @@ public:
     const inline static int TEXT_CELL_NUM = 3;
     // geometry of the custom tree lines (widget pixels, logical scale)
     const inline static int SPACER_WIDTH = 32;
-    const inline static int LEVEL_INDENT = 20;
-    const inline static int CROSS_OFFSET = 12;
-    const inline static int CROSS_RADIUS = 5;
+    const inline static int LEVEL_INDENT = 24;
+    // GTK reserves expander space before the first renderer; calibrate the
+    // derived icon position against where the pixbuf is actually drawn
+    const inline static int ICON_LEFT_OFFSET = 6;
+    // the '+' drawn inside the folder icon doubles as expand/collapse hit target
+    const inline static int PLUS_HALF = 4;
     // x positions derived from the row's cell-area x (bin-window coords)
     static int folder_icon_x(int cellX);
-    static int cross_x(int cellX);
+    static int plus_x(int cellX, int iconSize);
 
     CtTreeView(CtConfig* pCtConfig);
     virtual ~CtTreeView() {}
@@ -177,6 +180,7 @@ protected:
 
 private:
     bool _on_query_tooltip(int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
+    int _tree_icon_size() const;
 #if GTKMM_MAJOR_VERSION < 4
     void _draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr);
 #endif

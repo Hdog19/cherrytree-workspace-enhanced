@@ -23,6 +23,8 @@
 
 #include "ct_widgets.h"
 #include "ct_main_win.h"
+#include <algorithm>
+#include <vector>
 #include <glib/gstdio.h>
 #include "ct_app.h"
 
@@ -189,12 +191,19 @@ CtTreeView::CtTreeView(CtConfig* pCtConfig)
 
 int CtTreeView::folder_icon_x(int cellX)
 {
-    return cellX + SPACER_WIDTH;
+    return cellX + SPACER_WIDTH + ICON_LEFT_OFFSET;
 }
 
-int CtTreeView::cross_x(int cellX)
+int CtTreeView::plus_x(int cellX, int iconSize)
 {
-    return cellX + SPACER_WIDTH - CROSS_OFFSET;
+    return folder_icon_x(cellX) + iconSize / 2;
+}
+
+int CtTreeView::_tree_icon_size() const
+{
+    Pango::FontDescription fontDesc(_pCtConfig->treeFont);
+    const int fontSize = fontDesc.get_size() / Pango::SCALE;
+    return fontSize <= 0 ? 16 : std::max(8, (fontSize * 16) / 10);
 }
 
 #if GTKMM_MAJOR_VERSION < 4
@@ -223,11 +232,17 @@ void CtTreeView::_draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr)
         binWin->get_position(binX, binY);
     }
 
-    cr->save();
-    cr->set_line_width(1.0);
-    cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
-
     GtkTreeModel* model = get_model()->gobj();
+    const int iconSize = _tree_icon_size();
+
+    struct RowInfo {
+        std::vector<int> indices;
+        double y0{}, cy{};
+        int cellX{};
+        bool hasChildren{false};
+        bool expanded{false};
+    };
+    std::vector<RowInfo> rows;
     Gtk::TreePath path = firstPath;
     while (gtk_tree_path_compare(path.gobj(), lastPath.gobj()) <= 0) {
         GtkTreeIter rowIter;
@@ -237,72 +252,83 @@ void CtTreeView::_draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr)
             Gdk::Rectangle area;
             get_background_area(path, *pCol, area);
             if (area.get_height() > 0) {
-                gint* indices = gtk_tree_path_get_indices(path.gobj());
+                RowInfo info;
+                gint* idx = gtk_tree_path_get_indices(path.gobj());
                 const int depth = gtk_tree_path_get_depth(path.gobj());
-                const double y0 = area.get_y() + binY;
-                const double y1 = y0 + area.get_height();
-                const double cy = y0 + area.get_height() / 2.0;
-                const int cellX = area.get_x();
-                const double baseX = cellX - depth * LEVEL_INDENT;
-                const double crossX = cross_x(cellX);
-
-                // vertical trunks: the virtual root (level 0) always, ancestor
-                // trunks only while later siblings still follow below
-                for (int level = 0; level <= depth; ++level) {
-                    bool draw = (level == 0);
-                    if (not draw) {
-                        GtkTreePath* ancestor = gtk_tree_path_new();
-                        for (int i = 0; i < level; ++i) {
-                            gtk_tree_path_append_index(ancestor, indices[i]);
-                        }
-                        GtkTreePath* parent = gtk_tree_path_copy(ancestor);
-                        if (gtk_tree_path_up(parent)) {
-                            GtkTreeIter parentIter;
-                            if (gtk_tree_model_get_iter(model, &parentIter, parent)) {
-                                const gint n = gtk_tree_model_iter_n_children(model, &parentIter);
-                                draw = indices[level - 1] < n - 1;
-                            }
-                        }
-                        gtk_tree_path_free(parent);
-                        gtk_tree_path_free(ancestor);
-                    }
-                    if (draw) {
-                        const double x = baseX + level * LEVEL_INDENT + 0.5;
-                        cr->move_to(x, y0);
-                        cr->line_to(x, y1);
-                        cr->stroke();
-                    }
-                }
-
-                const double fromX = cellX;
+                info.indices.assign(idx, idx + depth);
+                info.y0 = area.get_y() + binY;
+                info.cy = info.y0 + area.get_height() / 2.0;
+                info.cellX = area.get_x();
                 GtkTreeIter childIter;
-                const bool hasChildren = FALSE != gtk_tree_model_iter_children(model, &childIter, &rowIter);
-                cr->move_to(fromX, cy + 0.5);
-                cr->line_to(hasChildren ? crossX - CROSS_RADIUS : crossX + CROSS_RADIUS, cy + 0.5);
-                cr->stroke();
-
-                if (hasChildren) {
-                    const double pi = 3.14159265358979323846;
-                    cr->arc(crossX, cy, CROSS_RADIUS, 0, 2 * pi);
-                    cr->set_source_rgba(0.98, 0.98, 0.98, 1.0);
-                    cr->fill();
-                    cr->set_source_rgba(0.32, 0.35, 0.40, 1.0);
-                    cr->arc(crossX, cy, CROSS_RADIUS, 0, 2 * pi);
-                    cr->stroke();
-                    cr->move_to(crossX - 2.5, cy);
-                    cr->line_to(crossX + 2.5, cy);
-                    if (not row_expanded(path)) {
-                        cr->move_to(crossX, cy - 2.5);
-                        cr->line_to(crossX, cy + 2.5);
-                    }
-                    cr->stroke();
-                    cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
-                }
+                info.hasChildren = FALSE != gtk_tree_model_iter_children(model, &childIter, &rowIter);
+                info.expanded = row_expanded(path);
+                rows.push_back(std::move(info));
             }
         }
         path.next();
         if (gtk_tree_path_get_depth(path.gobj()) <= 0) {
             break;
+        }
+    }
+    if (rows.empty()) {
+        return;
+    }
+
+    cr->save();
+    cr->set_line_width(1.0);
+
+    // x of the single virtual-root trunk: a fixed offset from the leftmost cell area
+    const double trunkX = [&rows]() {
+        int minCellX = rows.front().cellX;
+        for (const auto& row : rows) {
+            minCellX = std::min(minCellX, row.cellX - (int)row.indices.size() * LEVEL_INDENT);
+        }
+        return (double)minCellX + 6.0 + 0.5;
+    }();
+
+    // the trunk ends at the centre of the last visible row instead of running off-screen
+    cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
+    cr->move_to(trunkX, rows.front().y0);
+    cr->line_to(trunkX, rows.back().cy);
+    cr->stroke();
+
+    for (const auto& row : rows) {
+        const int depth = (int)row.indices.size();
+        const double y = row.cy + 0.5;
+        const double iconX = folder_icon_x(row.cellX);
+        // the branch drops from its parent folder icon and turns into this row's icon
+        double fromX = trunkX;
+        if (depth > 0) {
+            fromX = (double)plus_x(row.cellX - LEVEL_INDENT, iconSize) + 0.5;
+            // draw the short vertical drop from the parent row's icon centre
+            double parentCy = row.y0 - 1; // fallback when the parent is just above the viewport
+            for (const auto& parent : rows) {
+                if (parent.indices.size() == row.indices.size() - 1 and
+                    std::equal(parent.indices.begin(), parent.indices.end(), row.indices.begin())) {
+                    parentCy = parent.cy;
+                    break;
+                }
+            }
+            cr->move_to(fromX, parentCy);
+            cr->line_to(fromX, y);
+            cr->stroke();
+        }
+        cr->move_to(fromX, y);
+        cr->line_to(iconX, y);
+        cr->stroke();
+
+        // '+' / '-' painted inside the folder icon itself
+        if (row.hasChildren) {
+            const double px = iconX + iconSize / 2.0;
+            cr->set_source_rgba(0.12, 0.14, 0.18, 0.95);
+            cr->move_to(px - 3, row.cy);
+            cr->line_to(px + 3, row.cy);
+            if (not row.expanded) {
+                cr->move_to(px, row.cy - 3);
+                cr->line_to(px, row.cy + 3);
+            }
+            cr->stroke();
+            cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
         }
     }
     cr->restore();
