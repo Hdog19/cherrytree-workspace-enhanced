@@ -289,11 +289,11 @@ void CtTreeView::_draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr)
                     cr->set_source_rgba(0.32, 0.35, 0.40, 1.0);
                     cr->arc(crossX, cy, CROSS_RADIUS, 0, 2 * pi);
                     cr->stroke();
-                    cr->move_to(crossX - 3.5, cy);
-                    cr->line_to(crossX + 3.5, cy);
+                    cr->move_to(crossX - 2.5, cy);
+                    cr->line_to(crossX + 2.5, cy);
                     if (not row_expanded(path)) {
-                        cr->move_to(crossX, cy - 3.5);
-                        cr->line_to(crossX, cy + 3.5);
+                        cr->move_to(crossX, cy - 2.5);
+                        cr->line_to(crossX, cy + 2.5);
                     }
                     cr->stroke();
                     cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);

@@ -152,10 +152,10 @@ public:
     const inline static int AUX_CELL_NUM = 2;
     const inline static int TEXT_CELL_NUM = 3;
     // geometry of the custom tree lines (widget pixels, logical scale)
-    const inline static int SPACER_WIDTH = 28;
+    const inline static int SPACER_WIDTH = 32;
     const inline static int LEVEL_INDENT = 20;
     const inline static int CROSS_OFFSET = 12;
-    const inline static int CROSS_RADIUS = 7;
+    const inline static int CROSS_RADIUS = 5;
     // x positions derived from the row's cell-area x (bin-window coords)
     static int folder_icon_x(int cellX);
     static int cross_x(int cellX);
