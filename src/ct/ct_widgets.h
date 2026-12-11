@@ -156,6 +156,8 @@ public:
 
     // explorer-like mouse-over shading: call from cell data funcs of every renderer
     void apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& iter);
+    // true when the pointer is over the given row's cherry icon (acts as a button)
+    bool is_icon_hovered(const Gtk::TreeModel::iterator& iter) const;
 
 private:
     bool _on_query_tooltip(int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
@@ -163,6 +165,8 @@ private:
     CtConfig* const _pCtConfig;
     Gtk::TreeModel::Path _hoverPath;
     bool                 _hoverValid{false};
+    Gtk::TreeModel::Path _iconHoverPath;
+    bool                 _iconHoverValid{false};
 };
 
 class CtApp;

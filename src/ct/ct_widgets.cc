@@ -172,7 +172,43 @@ CtTreeView::CtTreeView(CtConfig* pCtConfig)
         if (has) {
             _hoverPath = path;
         }
-        if (changed) {
+
+        // detect whether the pointer is over the cherry icon (the first renderer),
+        // using the same logical-coordinate geometry as the icon click handler
+        bool onIcon = false;
+        if (has and pColumn) {
+            const auto cells = pColumn->get_cells();
+            if (not cells.empty()) {
+                gint iconOffset{0}, iconWidth{0};
+                gtk_tree_view_column_cell_get_position(pColumn->gobj(), cells[0]->gobj(),
+                                                       &iconOffset, &iconWidth);
+                Gdk::Rectangle cellArea;
+                get_cell_area(path, *pColumn, cellArea);
+                const int iconLeft = cellArea.get_x() + iconOffset;
+                onIcon = iconWidth > 0 and cellX >= iconLeft - 2 and
+                         cellX < iconLeft + iconWidth + 2;
+            }
+        }
+        const bool iconChanged = (onIcon != _iconHoverValid) or
+                                 (onIcon and path != _iconHoverPath);
+        _iconHoverValid = onIcon;
+        if (onIcon) {
+            _iconHoverPath = path;
+        }
+
+        // switch to a hand cursor only while over the icon
+        if (iconChanged) {
+            auto win = get_window();
+            if (win) {
+                if (onIcon) {
+                    win->set_cursor(Gdk::Cursor::create(get_display(), "pointer"));
+                }
+                else {
+                    win->set_cursor(Glib::RefPtr<Gdk::Cursor>{});
+                }
+            }
+        }
+        if (changed or iconChanged) {
             queue_draw();
         }
         return false;
@@ -180,8 +216,15 @@ CtTreeView::CtTreeView(CtConfig* pCtConfig)
     signal_leave_notify_event().connect([this](GdkEventCrossing*) {
         if (_hoverValid) {
             _hoverValid = false;
-            queue_draw();
         }
+        if (_iconHoverValid) {
+            _iconHoverValid = false;
+            auto win = get_window();
+            if (win) {
+                win->set_cursor(Glib::RefPtr<Gdk::Cursor>{});
+            }
+        }
+        queue_draw();
         return false;
     });
 #endif
@@ -203,6 +246,14 @@ void CtTreeView::apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeMo
     else {
         pCell->property_cell_background_set() = false;
     }
+}
+
+bool CtTreeView::is_icon_hovered(const Gtk::TreeModel::iterator& iter) const
+{
+    if (_iconHoverValid and iter) {
+        return get_model()->get_path(iter) == _iconHoverPath;
+    }
+    return false;
 }
 
 void CtTreeView::set_tooltips_enable(const bool /*on*/)

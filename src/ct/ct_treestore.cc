@@ -939,8 +939,14 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
     if (not cellRenderers0.empty()) {
         pTVCol0->set_cell_data_func(
             *cellRenderers0[0],
-            [applyShading](Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& treeIter){
+            [applyShading, pCtTreeView](Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& treeIter){
                 applyShading(pCell, treeIter);
+                // the cherry icon is a button: give it a distinct highlight while hovered
+                if (pCtTreeView and pCtTreeView->is_icon_hovered(treeIter)) {
+                    static const Gdk::RGBA iconHoverBg{"rgba(52,152,219,0.32)"};
+                    pCell->property_cell_background_set() = true;
+                    pCell->property_cell_background_rgba() = iconHoverBg;
+                }
             }
         );
     }
