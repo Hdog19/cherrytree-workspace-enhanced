@@ -134,13 +134,18 @@ void CtMainWin::_on_treeview_event_after(GdkEvent* event)
                                             pathAtClick, pColAtClick, cellX, cellY) and pColAtClick) {
             const auto cells = pColAtClick->get_cells();
             if (not cells.empty()) {
-                const int scale = get_tree_view().get_scale_factor();
-                const int iconPx = get_tree_store().get_tree_icon_size() * scale;
-                // cellX is the click's physical x inside the tree widget. The cherry
-                // icon is the first renderer, just after the expander/indent slot;
-                // its centre sits ~3.5 icon widths from the widget's left edge.
-                const int iconLeft = iconPx * 3 - 2;
-                if (cellX >= iconLeft and cellX < iconLeft + iconPx + 4) {
+                // cellX (from get_path_at_pos) and get_cell_area() are both in the
+                // same logical coordinate space; cell_get_position() gives the icon
+                // renderer's offset/width within the cell area. This works regardless
+                // of scale factor, font size and tree indentation.
+                gint iconOffset{0}, iconWidth{0};
+                gtk_tree_view_column_cell_get_position(pColAtClick->gobj(), cells[0]->gobj(),
+                                                       &iconOffset, &iconWidth);
+                Gdk::Rectangle cellArea;
+                get_tree_view().get_cell_area(pathAtClick, *pColAtClick, cellArea);
+                const int iconLeft = cellArea.get_x() + iconOffset;
+                if (iconWidth > 0 and cellX >= iconLeft - 2 and
+                    cellX < iconLeft + iconWidth + 2) {
                     get_tree_view().set_cursor(pathAtClick);
                     open_current_node_folder();
                     return;
