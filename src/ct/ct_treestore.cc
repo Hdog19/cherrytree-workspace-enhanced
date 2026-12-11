@@ -76,6 +76,54 @@ void gtk4_refresh_anchored_widgets(Gtk::TextView& textView,
 
 /*static*/bool CtTreeIter::_hitExclusionFromSearch{false};
 
+CtScaledPixbufRenderer::CtScaledPixbufRenderer(int logicalSize)
+ : _logicalSize{std::max(1, logicalSize)}
+{
+    set_fixed_size(_logicalSize, _logicalSize);
+}
+
+void CtScaledPixbufRenderer::set_logical_size(int logicalSize)
+{
+    _logicalSize = std::max(1, logicalSize);
+    set_fixed_size(_logicalSize, _logicalSize);
+}
+
+void CtScaledPixbufRenderer::render_vfunc(const Cairo::RefPtr<Cairo::Context>& cr,
+                                          Gtk::Widget& /*widget*/,
+                                          const Gdk::Rectangle& background_area,
+                                          const Gdk::Rectangle& cell_area,
+                                          Gtk::CellRendererState /*flags*/)
+{
+    if (property_cell_background_set().get_value()) {
+        const Gdk::RGBA background = property_cell_background_rgba().get_value();
+        cr->set_source_rgba(background.get_red(), background.get_green(),
+                            background.get_blue(), background.get_alpha());
+        cr->rectangle(background_area.get_x(), background_area.get_y(),
+                      background_area.get_width(), background_area.get_height());
+        cr->fill();
+    }
+    auto pixbuf = property_pixbuf().get_value();
+    if (not pixbuf) {
+        return;
+    }
+    const double pixbufWidth = pixbuf->get_width();
+    const double pixbufHeight = pixbuf->get_height();
+    if (pixbufWidth <= 0 or pixbufHeight <= 0) {
+        return;
+    }
+    const double scale = std::min(_logicalSize / pixbufWidth, _logicalSize / pixbufHeight);
+    const double drawWidth = pixbufWidth * scale;
+    const double drawHeight = pixbufHeight * scale;
+    const double drawX = cell_area.get_x() + (cell_area.get_width() - drawWidth) / 2.0;
+    const double drawY = cell_area.get_y() + (cell_area.get_height() - drawHeight) / 2.0;
+    cr->save();
+    cr->translate(drawX, drawY);
+    cr->scale(scale, scale);
+    Gdk::Cairo::set_source_pixbuf(cr, pixbuf, 0, 0);
+    cr->paint();
+    cr->restore();
+}
+
 CtTreeIter::CtTreeIter(Gtk::TreeModel::iterator iter, const CtTreeModelColumns* pColumns, CtMainWin* pCtMainWin)
  : Gtk::TreeModel::iterator{iter}
  , _pColumns{pColumns}
@@ -921,9 +969,14 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
     pTreeView->set_model(_rTreeStore);
 
     // if change column num, then change CtTreeView::TITLE_COL_NUM
+    const int logicalIconSize = get_tree_icon_size();
     Gtk::TreeView::Column* pColumns = Gtk::manage(new Gtk::TreeView::Column(""));
-    pColumns->pack_start(_columns.rColPixbuf, /*expand=*/false);
-    pColumns->pack_start(_columns.rColPixbufAux, /*expand=*/false);
+    auto* pIconRenderer = Gtk::manage(new CtScaledPixbufRenderer(logicalIconSize));
+    pColumns->pack_start(*pIconRenderer, /*expand=*/false);
+    pColumns->add_attribute(pIconRenderer->property_pixbuf(), _columns.rColPixbuf);
+    auto* pAuxRenderer = Gtk::manage(new CtScaledPixbufRenderer(logicalIconSize));
+    pColumns->pack_start(*pAuxRenderer, /*expand=*/false);
+    pColumns->add_attribute(pAuxRenderer->property_pixbuf(), _columns.rColPixbufAux);
     pColumns->pack_start(_columns.colNodeName);
     pColumns->set_spacing(2);
     pColumns->set_expand(true);
@@ -1115,19 +1168,42 @@ int CtTreeStore::get_tree_icon_size() const
     return _cached_icon_size;
 }
 
-Glib::RefPtr<Gdk::Pixbuf> CtTreeStore::_get_node_icon(int nodeDepth, const std::string &syntax, guint32 customIconId)
+int CtTreeStore::_icon_scale_factor() const
 {
-    const char* stock_id = get_node_icon(nodeDepth, syntax, customIconId);
-    const int icon_size = get_tree_icon_size();
-    #if GTKMM_MAJOR_VERSION < 4
-    return _pCtMainWin->get_icon_theme()->load_icon(stock_id, icon_size);
-    #else
+    int factor = 1;
+#if GTKMM_MAJOR_VERSION < 4
+    // the window may not be realized yet when the tree is first populated
+    if (auto display = Gdk::Display::get_default()) {
+        if (auto monitor = display->get_primary_monitor()) {
+            factor = monitor->get_scale_factor();
+        }
+    }
+#endif
+    if (_pCtMainWin) {
+        factor = std::max(factor, _pCtMainWin->get_scale_factor());
+    }
+    // always supersample vector icons at least 2x: this keeps the edges smooth
+    // even on 100% displays and matches the 2x pixbufs used for HiDPI
+    return std::max(2, factor);
+}
+
+Glib::RefPtr<Gdk::Pixbuf> CtTreeStore::_load_node_icon(const char* stock_id, int logical_size) const
+{
+    const int pixel_size = std::max(1, logical_size * _icon_scale_factor());
+#if GTKMM_MAJOR_VERSION < 4
+    return _pCtMainWin->get_icon_theme()->load_icon(stock_id, pixel_size);
+#else
     try {
         return Gdk::Pixbuf::create_from_resource(std::string{"/icons/"} + stock_id + ".svg",
-                                                icon_size, icon_size, false);
+                                                pixel_size, pixel_size, false);
     } catch (...) {}
     return Glib::RefPtr<Gdk::Pixbuf>{};
-    #endif
+#endif
+}
+
+Glib::RefPtr<Gdk::Pixbuf> CtTreeStore::_get_node_icon(int nodeDepth, const std::string &syntax, guint32 customIconId)
+{
+    return _load_node_icon(get_node_icon(nodeDepth, syntax, customIconId), get_tree_icon_size());
 }
 
 const char* CtTreeStore::get_node_icon(int nodeDepth, const std::string &syntax, guint32 customIconId)
@@ -1309,17 +1385,8 @@ void CtTreeStore::update_node_aux_icon(const Gtk::TreeModel::iterator& treeIter)
         treeIter->set_value(_columns.rColPixbufAux, Glib::RefPtr<Gdk::Pixbuf>{});
     }
     else {
-        const int icon_size = get_tree_icon_size();
-        #if GTKMM_MAJOR_VERSION < 4
-        treeIter->set_value(_columns.rColPixbufAux, _pCtMainWin->get_icon_theme()->load_icon(stock_id, icon_size));
-        #else
-        try {
-            treeIter->set_value(_columns.rColPixbufAux, Gdk::Pixbuf::create_from_resource(
-                std::string{"/icons/"} + stock_id + ".svg", icon_size, icon_size, false));
-        } catch (...) {
-            treeIter->set_value(_columns.rColPixbufAux, Glib::RefPtr<Gdk::Pixbuf>{});
-        }
-        #endif
+        treeIter->set_value(_columns.rColPixbufAux,
+                            _load_node_icon(stock_id.c_str(), get_tree_icon_size()));
     }
 }
 

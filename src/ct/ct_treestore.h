@@ -32,6 +32,24 @@ class CtMainWin;
 class CtAnchoredWidget;
 class CtTreeView;
 
+// Draws a high-resolution pixbuf scaled down into a fixed logical cell.  Gtk's
+// stock pixbuf renderer clips oversized pixbufs instead of scaling them, which
+// makes HiDPI icons look cropped or blurry.
+class CtScaledPixbufRenderer : public Gtk::CellRendererPixbuf
+{
+public:
+    explicit CtScaledPixbufRenderer(int logicalSize = 16);
+    void set_logical_size(int logicalSize);
+protected:
+    void render_vfunc(const Cairo::RefPtr<Cairo::Context>& cr,
+                      Gtk::Widget& widget,
+                      const Gdk::Rectangle& background_area,
+                      const Gdk::Rectangle& cell_area,
+                      Gtk::CellRendererState flags) override;
+private:
+    int _logicalSize;
+};
+
 struct CtNodeData
 {
     gint64         nodeId{0};
@@ -221,6 +239,8 @@ public:
 
 protected:
     Glib::RefPtr<Gdk::Pixbuf> _get_node_icon(int nodeDepth, const std::string &syntax, guint32 customIconId);
+    Glib::RefPtr<Gdk::Pixbuf> _load_node_icon(const char* stock_id, int logical_size) const;
+    int                       _icon_scale_factor() const;
     void                      _iter_delete_anchored_widgets(const Gtk::TreeModel::Children& children);
 
     void _on_textbuffer_modified_changed(Glib::RefPtr<Gtk::TextBuffer> pTextBuffer);

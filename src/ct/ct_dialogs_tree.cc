@@ -618,7 +618,11 @@ Gtk::TreeModel::iterator CtDialogs::choose_node_dialog(CtMainWin* pCtMainWin,
     Gtk::TreeView treeview_2{pCtTreeStore->get_store()};
     treeview_2.set_headers_visible(false);
     treeview_2.set_search_column(1);
-    treeview_2.append_column("", pCtTreeStore->get_columns().rColPixbuf);
+    Gtk::TreeView::Column* pIconColumn = Gtk::manage(new Gtk::TreeView::Column(""));
+    auto* pIconCell = Gtk::manage(new CtScaledPixbufRenderer(pCtTreeStore->get_tree_icon_size()));
+    pIconColumn->pack_start(*pIconCell, false);
+    pIconColumn->add_attribute(pIconCell->property_pixbuf(), pCtTreeStore->get_columns().rColPixbuf);
+    treeview_2.append_column(*pIconColumn);
     treeview_2.append_column("", pCtTreeStore->get_columns().colNodeName);
     Gtk::ScrolledWindow scrolledwindow;
     scrolledwindow.set_policy(Gtk::PolicyType::AUTOMATIC, Gtk::PolicyType::AUTOMATIC);
@@ -648,7 +652,11 @@ Gtk::TreeModel::iterator CtDialogs::choose_node_dialog(CtMainWin* pCtMainWin,
     Gtk::TreeView treeview_2{pCtTreeStore->get_store()};
     treeview_2.set_headers_visible(false);
     treeview_2.set_search_column(1);
-    treeview_2.append_column("", pCtTreeStore->get_columns().rColPixbuf);
+    Gtk::TreeView::Column* pIconColumn = Gtk::manage(new Gtk::TreeView::Column(""));
+    auto* pIconCell = Gtk::manage(new CtScaledPixbufRenderer(pCtTreeStore->get_tree_icon_size()));
+    pIconColumn->pack_start(*pIconCell, false);
+    pIconColumn->add_attribute(pIconCell->property_pixbuf(), pCtTreeStore->get_columns().rColPixbuf);
+    treeview_2.append_column(*pIconColumn);
     treeview_2.append_column("", pCtTreeStore->get_columns().colNodeName);
     Gtk::ScrolledWindow scrolledwindow;
     scrolledwindow.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
