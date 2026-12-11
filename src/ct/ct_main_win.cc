@@ -973,6 +973,9 @@ void CtMainWin::update_theme()
             selection { background-color: #264f78; color: #ffffff; }
             treeview.view:selected, treeview:selected, .ct-tree-panel:selected { background-color: #264f78; color: #ffffff; }
             treeview.view:hover { background-color: #2a2d2e; }
+            /* tree expander: understated so the node icons stay the visual focus */
+            treeview.view.expander { color: #8b949e; opacity: 0.68; }
+            treeview.view.expander:selected { opacity: 0.9; }
             toolbar image { opacity: 0.78; -gtk-icon-transform: scale(0.65); }
             scrollbar { background-color: transparent; border: none; }
             scrollbar trough { background-color: transparent; }
@@ -1037,6 +1040,9 @@ void CtMainWin::update_theme()
             selection { background-color: #0064c8; color: #ffffff; }
             treeview.view:selected, treeview:selected, .ct-tree-panel:selected { background-color: #cfe3f7; color: #1a1f24; }
             treeview.view:hover { background-color: #e2e6ea; }
+            /* tree expander: understated so the node icons stay the visual focus */
+            treeview.view.expander { color: #6a737d; opacity: 0.68; }
+            treeview.view.expander:selected { opacity: 0.9; }
             toolbar image { opacity: 0.85; -gtk-icon-transform: scale(0.65); }
             scrollbar { background-color: transparent; border: none; }
             scrollbar trough { background-color: transparent; }
@@ -1051,6 +1057,10 @@ void CtMainWin::update_theme()
             .ct-project-search { border-top: 1px solid #b8bec7; border-radius: 0; padding: 4px 6px; }
         )css";
     }
+    // shrink the tree expander itself: smaller footprint + thinner lighter glyph,
+    // so the cherry node icons remain the visual focus (both themes share this)
+    css_str += "treeview.view { -GtkTreeView-expander-size: 10; } ";
+    css_str += "treeview.view.expander { -gtk-icon-transform: scale(0.72); margin: 0; padding: 0; } ";
     // the win32 built-in theme uses a tiny default font; apply an adjustable size
     // to every text-bearing node (the editor panels only carry font-family above)
     css_str += fmt::format(
