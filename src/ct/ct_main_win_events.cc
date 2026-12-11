@@ -134,30 +134,12 @@ void CtMainWin::_on_treeview_event_after(GdkEvent* event)
                                             pathAtClick, pColAtClick, cellX, cellY) and pColAtClick) {
             const auto cells = pColAtClick->get_cells();
             if (not cells.empty()) {
-                Gdk::Rectangle cellArea;
-                get_tree_view().get_background_area(pathAtClick, *pColAtClick, cellArea);
-                const int clickX = (int)event->button.x;
-                const int iconX = CtTreeView::folder_icon_x(cellArea.get_x());
+                // folder icon is the first renderer; with expanders hidden it starts
+                // after the per-level indentation and is exactly one icon wide
+                const int depth = std::max(0, static_cast<int>(pathAtClick.size()) - 1);
+                const int indent = depth * 10; // matches set_level_indentation(10)
                 const int iconSize = get_tree_store().get_tree_icon_size();
-                if (clickX >= iconX - 2 and clickX < iconX + iconSize + 2) {
-                    // the '+' painted inside the folder icon toggles this node
-                    const auto iter = get_tree_store().get_iter(pathAtClick);
-                    const bool hasChildren = iter and not iter->children().empty();
-                    const int plusX = CtTreeView::plus_x(cellArea.get_x(), iconSize);
-                    if (hasChildren and
-                        clickX >= plusX - CtTreeView::PLUS_HALF and
-                        clickX <= plusX + CtTreeView::PLUS_HALF) {
-                        const bool wasExpanded = get_tree_view().row_expanded(pathAtClick);
-                        get_tree_view().set_cursor(pathAtClick);
-                        if (wasExpanded) {
-                            get_tree_view().collapse_row(pathAtClick);
-                        }
-                        else {
-                            get_tree_view().expand_row(pathAtClick, false);
-                        }
-                        return;
-                    }
-                    // the rest of the folder icon opens the node's mirrored folder
+                if (cellX >= indent and cellX < indent + iconSize) {
                     get_tree_view().set_cursor(pathAtClick);
                     open_current_node_folder();
                     return;

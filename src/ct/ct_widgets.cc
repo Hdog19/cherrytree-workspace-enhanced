@@ -23,8 +23,6 @@
 
 #include "ct_widgets.h"
 #include "ct_main_win.h"
-#include <algorithm>
-#include <vector>
 #include <glib/gstdio.h>
 #include "ct_app.h"
 
@@ -189,152 +187,6 @@ CtTreeView::CtTreeView(CtConfig* pCtConfig)
 #endif
 }
 
-int CtTreeView::folder_icon_x(int cellX)
-{
-    return cellX + SPACER_WIDTH + ICON_LEFT_OFFSET;
-}
-
-int CtTreeView::plus_x(int cellX, int iconSize)
-{
-    return folder_icon_x(cellX) + iconSize / 2;
-}
-
-int CtTreeView::_tree_icon_size() const
-{
-    Pango::FontDescription fontDesc(_pCtConfig->treeFont);
-    const int fontSize = fontDesc.get_size() / Pango::SCALE;
-    return fontSize <= 0 ? 16 : std::max(8, (fontSize * 16) / 10);
-}
-
-#if GTKMM_MAJOR_VERSION < 4
-bool CtTreeView::on_draw(const Cairo::RefPtr<Cairo::Context>& cr)
-{
-    const bool drawn = Gtk::TreeView::on_draw(cr);
-    _draw_tree_lines(cr);
-    return drawn;
-}
-
-void CtTreeView::_draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr)
-{
-    Gtk::TreePath firstPath, lastPath;
-    if (not get_visible_range(firstPath, lastPath) or
-        gtk_tree_path_get_depth(firstPath.gobj()) <= 0 or
-        gtk_tree_path_get_depth(lastPath.gobj()) <= 0) {
-        return;
-    }
-    auto pCol = get_column(CtTreeView::TITLE_COL_NUM);
-    if (not pCol) {
-        return;
-    }
-    int binX{0}, binY{0};
-    auto binWin = get_bin_window();
-    if (binWin) {
-        binWin->get_position(binX, binY);
-    }
-
-    GtkTreeModel* model = get_model()->gobj();
-    const int iconSize = _tree_icon_size();
-
-    struct RowInfo {
-        std::vector<int> indices;
-        double y0{}, cy{};
-        int cellX{};
-        bool hasChildren{false};
-        bool expanded{false};
-    };
-    std::vector<RowInfo> rows;
-    Gtk::TreePath path = firstPath;
-    while (gtk_tree_path_compare(path.gobj(), lastPath.gobj()) <= 0) {
-        GtkTreeIter rowIter;
-        const bool rowValid = gtk_tree_path_get_depth(path.gobj()) > 0 and
-                              FALSE != gtk_tree_model_get_iter(model, &rowIter, path.gobj());
-        if (rowValid) {
-            Gdk::Rectangle area;
-            get_background_area(path, *pCol, area);
-            if (area.get_height() > 0) {
-                RowInfo info;
-                gint* idx = gtk_tree_path_get_indices(path.gobj());
-                const int depth = gtk_tree_path_get_depth(path.gobj());
-                info.indices.assign(idx, idx + depth);
-                info.y0 = area.get_y() + binY;
-                info.cy = info.y0 + area.get_height() / 2.0;
-                info.cellX = area.get_x();
-                GtkTreeIter childIter;
-                info.hasChildren = FALSE != gtk_tree_model_iter_children(model, &childIter, &rowIter);
-                info.expanded = row_expanded(path);
-                rows.push_back(std::move(info));
-            }
-        }
-        path.next();
-        if (gtk_tree_path_get_depth(path.gobj()) <= 0) {
-            break;
-        }
-    }
-    if (rows.empty()) {
-        return;
-    }
-
-    cr->save();
-    cr->set_line_width(1.0);
-
-    // x of the single virtual-root trunk: a fixed offset from the leftmost cell area
-    const double trunkX = [&rows]() {
-        int minCellX = rows.front().cellX;
-        for (const auto& row : rows) {
-            minCellX = std::min(minCellX, row.cellX - (int)row.indices.size() * LEVEL_INDENT);
-        }
-        return (double)minCellX + 6.0 + 0.5;
-    }();
-
-    // the trunk ends at the centre of the last visible row instead of running off-screen
-    cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
-    cr->move_to(trunkX, rows.front().y0);
-    cr->line_to(trunkX, rows.back().cy);
-    cr->stroke();
-
-    for (const auto& row : rows) {
-        const int depth = (int)row.indices.size();
-        const double y = row.cy + 0.5;
-        const double iconX = folder_icon_x(row.cellX);
-        // the branch drops from its parent folder icon and turns into this row's icon
-        double fromX = trunkX;
-        if (depth > 0) {
-            fromX = (double)plus_x(row.cellX - LEVEL_INDENT, iconSize) + 0.5;
-            // draw the short vertical drop from the parent row's icon centre
-            double parentCy = row.y0 - 1; // fallback when the parent is just above the viewport
-            for (const auto& parent : rows) {
-                if (parent.indices.size() == row.indices.size() - 1 and
-                    std::equal(parent.indices.begin(), parent.indices.end(), row.indices.begin())) {
-                    parentCy = parent.cy;
-                    break;
-                }
-            }
-            cr->move_to(fromX, parentCy);
-            cr->line_to(fromX, y);
-            cr->stroke();
-        }
-        cr->move_to(fromX, y);
-        cr->line_to(iconX, y);
-        cr->stroke();
-
-        // '+' / '-' painted inside the folder icon itself
-        if (row.hasChildren) {
-            const double px = iconX + iconSize / 2.0;
-            cr->set_source_rgba(0.12, 0.14, 0.18, 0.95);
-            cr->move_to(px - 3, row.cy);
-            cr->line_to(px + 3, row.cy);
-            if (not row.expanded) {
-                cr->move_to(px, row.cy - 3);
-                cr->line_to(px, row.cy + 3);
-            }
-            cr->stroke();
-            cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
-        }
-    }
-    cr->restore();
-}
-#endif
-
 void CtTreeView::apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& iter)
 {
     bool highlight = false;
@@ -400,9 +252,8 @@ void CtTreeView::set_tree_node_name_wrap_width(const bool wrap_enabled, const in
 {
     Gtk::TreeViewColumn* pTVCol0 = get_column(CtTreeView::TITLE_COL_NUM);
     std::vector<Gtk::CellRenderer*> cellRenderers0 = pTVCol0->get_cells();
-    if (cellRenderers0.size() > CtTreeView::TEXT_CELL_NUM) {
-        Gtk::CellRendererText *pCellRendererText =
-            dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[CtTreeView::TEXT_CELL_NUM]);
+    if (cellRenderers0.size() > 2) {
+        Gtk::CellRendererText *pCellRendererText = dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[2]);
         if (pCellRendererText) {
 #if GTKMM_MAJOR_VERSION >= 4
             pCellRendererText->property_wrap_mode().set_value(Pango::WrapMode::CHAR);
