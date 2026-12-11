@@ -25,6 +25,7 @@
 
 #include "ct_types.h"
 #include <gtkmm.h>
+#include <array>
 #include <set>
 #include <unordered_map>
 
@@ -221,6 +222,8 @@ public:
 
 protected:
     Glib::RefPtr<Gdk::Pixbuf> _get_node_icon(int nodeDepth, const std::string &syntax, guint32 customIconId);
+    // compact folder icons: three level colours, closed/open variants
+    Glib::RefPtr<Gdk::Pixbuf> _get_folder_icon(int nodeDepth, bool expanded);
     void                      _iter_delete_anchored_widgets(const Gtk::TreeModel::Children& children);
 
     void _on_textbuffer_modified_changed(Glib::RefPtr<Gtk::TextBuffer> pTextBuffer);
@@ -238,4 +241,8 @@ private:
     CtMainWin*                      _pCtMainWin;
     mutable int                     _cached_icon_size{-1};
     mutable Glib::ustring           _cached_tree_font;
+    using FolderPixbufs = std::array<std::array<Glib::RefPtr<Gdk::Pixbuf>, 2>, 3>; // [level % 3][open]
+    mutable FolderPixbufs           _folderPixbufs;
+    mutable int                     _cached_folder_size{-1};
+    mutable int                     _cached_folder_factor{-1};
 };
