@@ -134,12 +134,27 @@ void CtMainWin::_on_treeview_event_after(GdkEvent* event)
                                             pathAtClick, pColAtClick, cellX, cellY) and pColAtClick) {
             const auto cells = pColAtClick->get_cells();
             if (not cells.empty()) {
-                // folder icon is the first renderer; with expanders hidden it starts
-                // after the per-level indentation and is exactly one icon wide
-                const int depth = std::max(0, static_cast<int>(pathAtClick.size()) - 1);
-                const int indent = depth * 10; // matches set_level_indentation(10)
+                Gdk::Rectangle cellArea;
+                get_tree_view().get_background_area(pathAtClick, *pColAtClick, cellArea);
+                const int clickX = (int)event->button.x;
+                const int crossX = CtTreeView::cross_x(cellArea.get_x());
+                // the cross on the tree line toggles this node
+                if (clickX >= crossX - CtTreeView::CROSS_RADIUS - 1 and
+                    clickX <= crossX + CtTreeView::CROSS_RADIUS + 1) {
+                    const bool wasExpanded = get_tree_view().row_expanded(pathAtClick);
+                    get_tree_view().set_cursor(pathAtClick);
+                    if (wasExpanded) {
+                        get_tree_view().collapse_row(pathAtClick);
+                    }
+                    else {
+                        get_tree_view().expand_row(pathAtClick, false);
+                    }
+                    return;
+                }
+                // the folder icon opens the node's mirrored folder
+                const int iconX = CtTreeView::folder_icon_x(cellArea.get_x());
                 const int iconSize = get_tree_store().get_tree_icon_size();
-                if (cellX >= indent and cellX < indent + iconSize) {
+                if (clickX >= iconX - 2 and clickX < iconX + iconSize + 2) {
                     get_tree_view().set_cursor(pathAtClick);
                     open_current_node_folder();
                     return;

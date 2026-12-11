@@ -146,6 +146,19 @@ class CtTreeView : public Gtk::TreeView
 {
 public:
     const inline static int TITLE_COL_NUM = 0;
+    // renderer order in the single tree column
+    const inline static int SPACER_CELL_NUM = 0;
+    const inline static int ICON_CELL_NUM = 1;
+    const inline static int AUX_CELL_NUM = 2;
+    const inline static int TEXT_CELL_NUM = 3;
+    // geometry of the custom tree lines (widget pixels, logical scale)
+    const inline static int SPACER_WIDTH = 28;
+    const inline static int LEVEL_INDENT = 20;
+    const inline static int CROSS_OFFSET = 12;
+    const inline static int CROSS_RADIUS = 7;
+    // x positions derived from the row's cell-area x (bin-window coords)
+    static int folder_icon_x(int cellX);
+    static int cross_x(int cellX);
 
     CtTreeView(CtConfig* pCtConfig);
     virtual ~CtTreeView() {}
@@ -157,8 +170,16 @@ public:
     // explorer-like mouse-over shading: call from cell data funcs of every renderer
     void apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& iter);
 
+protected:
+#if GTKMM_MAJOR_VERSION < 4
+    bool on_draw(const Cairo::RefPtr<Cairo::Context>& cr) override;
+#endif
+
 private:
     bool _on_query_tooltip(int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
+#if GTKMM_MAJOR_VERSION < 4
+    void _draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr);
+#endif
 
     CtConfig* const _pCtConfig;
     Gtk::TreeModel::Path _hoverPath;

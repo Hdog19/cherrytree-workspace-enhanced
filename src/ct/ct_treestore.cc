@@ -958,14 +958,18 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
 
     // if change column num, then change CtTreeView::TITLE_COL_NUM
     Gtk::TreeView::Column* pColumns = Gtk::manage(new Gtk::TreeView::Column(""));
+    // blank cell reserves room for the custom trunk/cross rendering
+    auto pSpacerCell = Gtk::manage(new Gtk::CellRendererPixbuf());
+    pSpacerCell->set_fixed_size(CtTreeView::SPACER_WIDTH, 1);
+    pColumns->pack_start(*pSpacerCell, /*expand=*/false);
     pColumns->pack_start(_columns.rColPixbuf, /*expand=*/false);
     pColumns->pack_start(_columns.rColPixbufAux, /*expand=*/false);
     pColumns->pack_start(_columns.colNodeName);
     pColumns->set_spacing(1);
     pColumns->set_expand(true);
-    // compact tree: no expander arrows, the folder icon doubles as open/closed cue
+    // compact tree: expand/collapse is driven by the custom cross on the tree lines
     pTreeView->set_show_expanders(false);
-    pTreeView->set_level_indentation(10);
+    pTreeView->set_level_indentation(CtTreeView::LEVEL_INDENT);
     pTreeView->append_column(*pColumns);
 
     Gtk::TreeViewColumn* pTVCol0 = pTreeView->get_column(CtTreeView::TITLE_COL_NUM);
@@ -977,13 +981,13 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
             pCtTreeView->apply_hover_shading(pCell, treeIter);
         }
     };
-    if (not cellRenderers0.empty()) {
-        if (auto* pPixCell = dynamic_cast<Gtk::CellRendererPixbuf*>(cellRenderers0[0])) {
+    if (cellRenderers0.size() > CtTreeView::ICON_CELL_NUM) {
+        if (auto* pPixCell = dynamic_cast<Gtk::CellRendererPixbuf*>(cellRenderers0[CtTreeView::ICON_CELL_NUM])) {
             const int logicalSize = get_tree_icon_size();
             pPixCell->set_fixed_size(logicalSize, logicalSize);
         }
         pTVCol0->set_cell_data_func(
-            *cellRenderers0[0],
+            *cellRenderers0[CtTreeView::ICON_CELL_NUM],
             [this, pTreeView, applyShading](Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& treeIter){
                 const Gtk::TreeModel::Path path = _rTreeStore->get_path(treeIter);
                 const int depth = std::max(0, _rTreeStore->iter_depth(treeIter));
@@ -994,8 +998,9 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
             }
         );
     }
-    if (cellRenderers0.size() > 1) {
-        Gtk::CellRendererPixbuf* pCellRendererAux = dynamic_cast<Gtk::CellRendererPixbuf*>(cellRenderers0[1]);
+    if (cellRenderers0.size() > CtTreeView::AUX_CELL_NUM) {
+        Gtk::CellRendererPixbuf* pCellRendererAux =
+            dynamic_cast<Gtk::CellRendererPixbuf*>(cellRenderers0[CtTreeView::AUX_CELL_NUM]);
         if (nullptr != pCellRendererAux) {
             pTVCol0->set_cell_data_func(
                 *pCellRendererAux,
@@ -1006,8 +1011,9 @@ void CtTreeStore::tree_view_connect(Gtk::TreeView* pTreeView)
                 }
             );
         }
-        if (cellRenderers0.size() > 2) {
-            Gtk::CellRendererText *pCellRendererText = dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[2]);
+        if (cellRenderers0.size() > CtTreeView::TEXT_CELL_NUM) {
+            Gtk::CellRendererText *pCellRendererText =
+                dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[CtTreeView::TEXT_CELL_NUM]);
             if (nullptr != pCellRendererText) {
                 // explorer-style inline rename support (enter editing via set_cursor)
                 pCellRendererText->property_editable() = true;

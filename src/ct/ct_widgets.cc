@@ -187,6 +187,128 @@ CtTreeView::CtTreeView(CtConfig* pCtConfig)
 #endif
 }
 
+int CtTreeView::folder_icon_x(int cellX)
+{
+    return cellX + SPACER_WIDTH;
+}
+
+int CtTreeView::cross_x(int cellX)
+{
+    return cellX + SPACER_WIDTH - CROSS_OFFSET;
+}
+
+#if GTKMM_MAJOR_VERSION < 4
+bool CtTreeView::on_draw(const Cairo::RefPtr<Cairo::Context>& cr)
+{
+    const bool drawn = Gtk::TreeView::on_draw(cr);
+    _draw_tree_lines(cr);
+    return drawn;
+}
+
+void CtTreeView::_draw_tree_lines(const Cairo::RefPtr<Cairo::Context>& cr)
+{
+    Gtk::TreePath firstPath, lastPath;
+    if (not get_visible_range(firstPath, lastPath) or
+        gtk_tree_path_get_depth(firstPath.gobj()) <= 0 or
+        gtk_tree_path_get_depth(lastPath.gobj()) <= 0) {
+        return;
+    }
+    auto pCol = get_column(CtTreeView::TITLE_COL_NUM);
+    if (not pCol) {
+        return;
+    }
+    int binX{0}, binY{0};
+    auto binWin = get_bin_window();
+    if (binWin) {
+        binWin->get_position(binX, binY);
+    }
+
+    cr->save();
+    cr->set_line_width(1.0);
+    cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
+
+    GtkTreeModel* model = get_model()->gobj();
+    Gtk::TreePath path = firstPath;
+    while (gtk_tree_path_compare(path.gobj(), lastPath.gobj()) <= 0) {
+        GtkTreeIter rowIter;
+        const bool rowValid = gtk_tree_path_get_depth(path.gobj()) > 0 and
+                              FALSE != gtk_tree_model_get_iter(model, &rowIter, path.gobj());
+        if (rowValid) {
+            Gdk::Rectangle area;
+            get_background_area(path, *pCol, area);
+            if (area.get_height() > 0) {
+                gint* indices = gtk_tree_path_get_indices(path.gobj());
+                const int depth = gtk_tree_path_get_depth(path.gobj());
+                const double y0 = area.get_y() + binY;
+                const double y1 = y0 + area.get_height();
+                const double cy = y0 + area.get_height() / 2.0;
+                const int cellX = area.get_x();
+                const double baseX = cellX - depth * LEVEL_INDENT;
+                const double crossX = cross_x(cellX);
+
+                // vertical trunks: the virtual root (level 0) always, ancestor
+                // trunks only while later siblings still follow below
+                for (int level = 0; level <= depth; ++level) {
+                    bool draw = (level == 0);
+                    if (not draw) {
+                        GtkTreePath* ancestor = gtk_tree_path_new();
+                        for (int i = 0; i < level; ++i) {
+                            gtk_tree_path_append_index(ancestor, indices[i]);
+                        }
+                        GtkTreePath* parent = gtk_tree_path_copy(ancestor);
+                        if (gtk_tree_path_up(parent)) {
+                            GtkTreeIter parentIter;
+                            if (gtk_tree_model_get_iter(model, &parentIter, parent)) {
+                                const gint n = gtk_tree_model_iter_n_children(model, &parentIter);
+                                draw = indices[level - 1] < n - 1;
+                            }
+                        }
+                        gtk_tree_path_free(parent);
+                        gtk_tree_path_free(ancestor);
+                    }
+                    if (draw) {
+                        const double x = baseX + level * LEVEL_INDENT + 0.5;
+                        cr->move_to(x, y0);
+                        cr->line_to(x, y1);
+                        cr->stroke();
+                    }
+                }
+
+                const double fromX = cellX;
+                GtkTreeIter childIter;
+                const bool hasChildren = FALSE != gtk_tree_model_iter_children(model, &childIter, &rowIter);
+                cr->move_to(fromX, cy + 0.5);
+                cr->line_to(hasChildren ? crossX - CROSS_RADIUS : crossX + CROSS_RADIUS, cy + 0.5);
+                cr->stroke();
+
+                if (hasChildren) {
+                    const double pi = 3.14159265358979323846;
+                    cr->arc(crossX, cy, CROSS_RADIUS, 0, 2 * pi);
+                    cr->set_source_rgba(0.98, 0.98, 0.98, 1.0);
+                    cr->fill();
+                    cr->set_source_rgba(0.32, 0.35, 0.40, 1.0);
+                    cr->arc(crossX, cy, CROSS_RADIUS, 0, 2 * pi);
+                    cr->stroke();
+                    cr->move_to(crossX - 3.5, cy);
+                    cr->line_to(crossX + 3.5, cy);
+                    if (not row_expanded(path)) {
+                        cr->move_to(crossX, cy - 3.5);
+                        cr->line_to(crossX, cy + 3.5);
+                    }
+                    cr->stroke();
+                    cr->set_source_rgba(0.42, 0.44, 0.48, 0.95);
+                }
+            }
+        }
+        path.next();
+        if (gtk_tree_path_get_depth(path.gobj()) <= 0) {
+            break;
+        }
+    }
+    cr->restore();
+}
+#endif
+
 void CtTreeView::apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeModel::iterator& iter)
 {
     bool highlight = false;
@@ -252,8 +374,9 @@ void CtTreeView::set_tree_node_name_wrap_width(const bool wrap_enabled, const in
 {
     Gtk::TreeViewColumn* pTVCol0 = get_column(CtTreeView::TITLE_COL_NUM);
     std::vector<Gtk::CellRenderer*> cellRenderers0 = pTVCol0->get_cells();
-    if (cellRenderers0.size() > 2) {
-        Gtk::CellRendererText *pCellRendererText = dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[2]);
+    if (cellRenderers0.size() > CtTreeView::TEXT_CELL_NUM) {
+        Gtk::CellRendererText *pCellRendererText =
+            dynamic_cast<Gtk::CellRendererText*>(cellRenderers0[CtTreeView::TEXT_CELL_NUM]);
         if (pCellRendererText) {
 #if GTKMM_MAJOR_VERSION >= 4
             pCellRendererText->property_wrap_mode().set_value(Pango::WrapMode::CHAR);
