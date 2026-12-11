@@ -158,10 +158,7 @@ CtTreeView::CtTreeView(CtConfig* pCtConfig)
 {
     set_headers_visible(false);
     set_enable_search(false);
-    signal_query_tooltip().connect(sigc::mem_fun(*this, &CtTreeView::_on_query_tooltip));
-    if (_pCtConfig->treeTooltips) {
-        set_tooltips_enable(true/*on*/);
-    }
+    // no tooltip on tree rows: hover shading is the only mouse-over feedback here
 #if GTKMM_MAJOR_VERSION < 4
     // explorer-like mouse-over shading: track the row under the cursor and repaint
     add_events(Gdk::ENTER_NOTIFY_MASK | Gdk::LEAVE_NOTIFY_MASK);
@@ -208,9 +205,10 @@ void CtTreeView::apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeMo
     }
 }
 
-void CtTreeView::set_tooltips_enable(const bool on)
+void CtTreeView::set_tooltips_enable(const bool /*on*/)
 {
-    set_has_tooltip(on);
+    // kept for the preferences dialog but tree row tooltips stay off
+    set_has_tooltip(false);
 }
 
 bool CtTreeView::_on_query_tooltip(int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip)

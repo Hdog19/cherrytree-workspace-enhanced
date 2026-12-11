@@ -49,6 +49,8 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _listView.get_column(0)->set_fixed_width(28);
     Gtk::ScrolledWindow* pScrolledList = Gtk::manage(new Gtk::ScrolledWindow{});
     pScrolledList->set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
+    _listView.set_has_tooltip(true);
+    _listView.signal_query_tooltip().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_list_query_tooltip));
     _listView.signal_cursor_changed().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_list_cursor_changed));
     _listView.signal_row_activated().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_list_row_activated));
 #if GTKMM_MAJOR_VERSION < 4
@@ -117,6 +119,8 @@ CtWorkspaceBrowser::CtWorkspaceBrowser(CtMainWin* pCtMainWin)
     _iconView.set_spacing(4);
     _iconView.set_item_padding(3);
     _iconView.set_item_width(96);
+    _iconView.set_has_tooltip(true);
+    _iconView.signal_query_tooltip().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_icon_query_tooltip));
     _iconView.signal_selection_changed().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_icon_selection_changed));
     _iconView.signal_item_activated().connect(sigc::mem_fun(*this, &CtWorkspaceBrowser::_on_icon_item_activated));
 #if GTKMM_MAJOR_VERSION < 4
@@ -287,6 +291,86 @@ void CtWorkspaceBrowser::_navigate(const std::string& path, bool isDir)
     else {
         _fill_props(path);
     }
+}
+
+bool CtWorkspaceBrowser::_on_list_query_tooltip(int x, int y, bool keyboard_tooltip,
+                                                 const Glib::RefPtr<Gtk::Tooltip>& tooltip)
+{
+    // query-tooltip uses widget coords while get_path_at_pos uses bin-window coords;
+    // this helper converts them and returns the row under the pointer
+    GtkTreeModel* pModel = nullptr;
+    GtkTreePath* pPath = nullptr;
+    GtkTreeIter iter;
+    if (not gtk_tree_view_get_tooltip_context(_listView.gobj(), &x, &y, keyboard_tooltip,
+                                              &pModel, &pPath, &iter)) {
+        return false;
+    }
+    gboolean isDir = FALSE;
+    gchar* pName = nullptr;
+    gchar* pType = nullptr;
+    gchar* pSize = nullptr;
+    gchar* pMTime = nullptr;
+    gtk_tree_model_get(pModel, &iter,
+                       _columns.colIsDir.index(), &isDir,
+                       _columns.colName.index(), &pName,
+                       _columns.colType.index(), &pType,
+                       _columns.colSize.index(), &pSize,
+                       _columns.colMTime.index(), &pMTime,
+                       -1);
+    Glib::ustring text;
+    if (isDir) {
+        text = Glib::ustring::compose("文件夹：%1\n类型：%2",
+                                      pName ? pName : "", pType ? pType : "");
+    }
+    else {
+        text = Glib::ustring::compose("文件：%1\n类型：%2\n大小：%3\n修改时间：%4",
+                                      pName ? pName : "", pType ? pType : "",
+                                      pSize ? pSize : "", pMTime ? pMTime : "");
+    }
+    g_free(pName); g_free(pType); g_free(pSize); g_free(pMTime);
+    tooltip->set_text(text);
+    gtk_tree_view_set_tooltip_row(_listView.gobj(), tooltip->gobj(), pPath);
+    gtk_tree_path_free(pPath);
+    return true;
+}
+
+bool CtWorkspaceBrowser::_on_icon_query_tooltip(int x, int y, bool keyboard_tooltip,
+                                                 const Glib::RefPtr<Gtk::Tooltip>& tooltip)
+{
+    GtkTreeModel* pModel = nullptr;
+    GtkTreePath* pPath = nullptr;
+    GtkTreeIter iter;
+    if (not gtk_icon_view_get_tooltip_context(_iconView.gobj(), &x, &y, keyboard_tooltip,
+                                              &pModel, &pPath, &iter)) {
+        return false;
+    }
+    gboolean isDir = FALSE;
+    gchar* pName = nullptr;
+    gchar* pType = nullptr;
+    gchar* pSize = nullptr;
+    gchar* pMTime = nullptr;
+    gtk_tree_model_get(pModel, &iter,
+                       _columns.colIsDir.index(), &isDir,
+                       _columns.colName.index(), &pName,
+                       _columns.colType.index(), &pType,
+                       _columns.colSize.index(), &pSize,
+                       _columns.colMTime.index(), &pMTime,
+                       -1);
+    Glib::ustring text;
+    if (isDir) {
+        text = Glib::ustring::compose("文件夹：%1\n类型：%2",
+                                      pName ? pName : "", pType ? pType : "");
+    }
+    else {
+        text = Glib::ustring::compose("文件：%1\n类型：%2\n大小：%3\n修改时间：%4",
+                                      pName ? pName : "", pType ? pType : "",
+                                      pSize ? pSize : "", pMTime ? pMTime : "");
+    }
+    g_free(pName); g_free(pType); g_free(pSize); g_free(pMTime);
+    tooltip->set_text(text);
+    gtk_icon_view_set_tooltip_item(_iconView.gobj(), tooltip->gobj(), pPath);
+    gtk_tree_path_free(pPath);
+    return true;
 }
 
 void CtWorkspaceBrowser::_fill_dir(const std::string& dirPath)

@@ -76,6 +76,8 @@ protected:
     void        _on_list_row_activated(const Gtk::TreeModel::Path& path, Gtk::TreeViewColumn* column);
     bool        _on_list_button_press(GdkEventButton* pEvent);
     bool        _on_list_key_press(GdkEventKey* pEvent);
+    bool        _on_list_query_tooltip(int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
+    bool        _on_icon_query_tooltip(int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
     void        _show_list_menu(GdkEventButton* pEvent, const std::vector<std::string>& selPaths);
     // explorer-like view modes
     void        _set_view_mode(ViewMode mode);
