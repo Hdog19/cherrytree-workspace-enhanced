@@ -238,8 +238,9 @@ void CtTreeView::apply_hover_shading(Gtk::CellRenderer* pCell, const Gtk::TreeMo
         highlight = (path == _hoverPath) and not get_selection()->is_selected(path);
     }
     if (highlight) {
-        // a soft translucent shadow, same as the workspace views
-        static const Gdk::RGBA hoverColor = Gdk::RGBA{"rgba(0,0,0,0.08)"};
+        // a very soft translucent shadow; keep it subtle so it doesn't fight
+        // with the selected-row color
+        static const Gdk::RGBA hoverColor = Gdk::RGBA{"rgba(0,0,0,0.04)"};
         pCell->property_cell_background_set() = true;
         pCell->property_cell_background_rgba() = hoverColor;
     }
