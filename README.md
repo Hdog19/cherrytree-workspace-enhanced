@@ -21,28 +21,31 @@
 涵盖功能设计、编码、调试与自动化测试；全部改动均由本项目作者审核确认并整合发布。
 特此声明，一并致谢。
 
-## 本项目的修改内容（基于 1.7.2）
+## 文档
 
-主界面与工作空间相关增强：
+- [工作空间增强版概览](docs/OVERVIEW.md)：核心模型、镜像逻辑、功能地图和设计边界
+- [使用简介](docs/USAGE.md)：从第一次启动到日常操作的分步说明
+- [BUILDING.md](BUILDING.md) 与 `build.sh`：源码构建说明（Linux/macOS/Windows MSYS2-UCRT64）
 
-- **主界面 2×2 网格布局**：左列 = 笔记资源树 / 工作空间面板（共用同一条垂直分隔线），
-  右列 = 笔记编辑器 / 工作空间浏览器；两条水平分隔线位置实时同步形成整齐十字，
-  四个象限互不遮挡；无工作空间内容时下排自动隐藏
-- **启动行为**：默认自动打开上次的文档；没有可打开的文档时，在编辑器区域显示内嵌欢迎页
-  （不弹独立窗口），列出最近文档，可直接打开或逐条移除记录（只清理列表，不删除文件）
-- **工作空间面板增强**：
-  - 多挂载根文件夹 + 笔记快捷入口（`.ctb` 旁路 sidecar 配置，随文档走）
-  - 资源管理器式鼠标悬停阴影高亮（面板树、浏览器列表/图标视图、笔记树）
-  - 标题行快捷按钮：新建同级文件夹
-  - **四箭头节点移动**：⬆/⬇ 只在同级内调整位置（自定义顺序持久保存，永不自动排序）；
-    ⬅ 升级（移出当前文件夹）、➡ 降级（移入上一个兄弟文件夹）——真实改变文件存储位置，
-    且始终限制在挂载根文件夹内部
-  - 展开状态在移动/刷新后完整保持（GTK 无子行自动折叠问题的完整处理）
-  - 文件名递归搜索、双击文件夹展开/折叠、右键菜单（打开/重命名/删除/复制路径等）
-  - 文件系统改动实时监视与刷新
-- **文件链接插入笔记**：把工作空间内文件/文件夹以链接形式插入当前笔记，点击可跳转
+Windows 用户可直接从本仓库 [Releases](https://github.com/Hdog19/cherrytree-workspace-enhanced/releases)
+下载绿色版压缩包。
 
-构建方式见 [BUILDING.md](BUILDING.md) 与 `build.sh`（Windows/MSYS2-UCRT64 环境）。
+## 本增强版做了什么
+
+这个版本保留 CherryTree 1.7.2 的富文本笔记能力，并把笔记树与真实文件夹接成一套工作流：
+
+- **笔记树 ↔ 文件夹镜像**：节点按名称链映射到目录；新建、改名、移动、删除节点会同步目录，
+  外部文件夹刷新可反向补建节点。删除文件夹不会反向删除节点，避免误删整棵树
+- **每个文档独立工作空间**：`<文档路径>.ctws` 保存挂载文件夹、笔记快捷入口、MirrorMode、
+  自定义排序和展开状态，随文档走
+- **工作空间浏览器**：详情/图标视图、右键打开/重命名/删除/复制路径、
+  PowerShell、文件系统监视；支持 Windows 资源管理器 `CF_HDROP` 文件粘贴
+- **文件/文件夹链接**：把工作空间里的文件或文件夹以可点击链接插入笔记
+- **资源树细节**：樱桃节点图标去枝叶并按 HiDPI 渲染，淡色悬停阴影，樱桃图标可点击打开目录，
+  内联改名可靠落盘，展开箭头弱化
+- **启动体验**：默认进入编辑器区域内嵌欢迎页，列出最近文档；移除记录只清理列表，不删文件
+
+更完整的说明和边界见 [概览](docs/OVERVIEW.md) 与 [使用简介](docs/USAGE.md)。
 
 ---
 
@@ -88,7 +91,9 @@ Written by Giuseppe Penone (aka giuspen) and Evgenii Gurianov (aka txe).
 - Automatic link to node if writing node name surrounded by [[node name]]
 
 ## Prebuilt binaries
-Prebuilt binaries can be found on [github.com/giuspen/cherrytree/releases](https://github.com/giuspen/cherrytree/releases) and [giuspen.net/cherrytree/#downl](https://www.giuspen.net/cherrytree/#downl).
+本增强版的 Windows 绿色版从本仓库 [Releases](https://github.com/Hdog19/cherrytree-workspace-enhanced/releases) 下载。
+上游 CherryTree 的官方预编译包见 [github.com/giuspen/cherrytree/releases](https://github.com/giuspen/cherrytree/releases)
+和 [giuspen.net/cherrytree/#downl](https://www.giuspen.net/cherrytree/#downl)。
 
 ## How to build from source code
 To build from the source code, please read [BUILDING.md](BUILDING.md).

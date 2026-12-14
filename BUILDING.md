@@ -60,8 +60,8 @@ Note: On Ubuntu 26.04+ it builds looking for libxml++-5.0-dev instead of libxml+
 Note: On Debian 10 / Ubuntu 18.04 libfmt-dev and libspdlog-dev are not used since too old; bundled source code is built instead. Furthermore libgtksourceview-3.0-dev is to be used instead of libgtksourceview-4-dev (not available)
 Get cherrytree source, compile and run:
 ```sh
-git clone https://github.com/giuspen/cherrytree.git
-cd cherrytree
+git clone https://github.com/Hdog19/cherrytree-workspace-enhanced.git
+cd cherrytree-workspace-enhanced
 git submodule update --init
 ./build.sh
 ./build/cherrytree
@@ -94,8 +94,8 @@ sudo pacman -S gtkmm3 gtksourceview4 libxml++2.6 vte3 gspell uchardet fmt spdlog
 
 Get cherrytree source, compile and run:
 ```sh
-git clone https://github.com/giuspen/cherrytree.git
-cd cherrytree
+git clone https://github.com/Hdog19/cherrytree-workspace-enhanced.git
+cd cherrytree-workspace-enhanced
 git submodule update --init
 ./build.sh
 ./build/cherrytree
@@ -116,8 +116,8 @@ sudo dnf install texlive-scheme-basic texlive-dvipng # optional for LatexBoxes s
 
 Get cherrytree source, compile and run:
 ```sh
-git clone https://github.com/giuspen/cherrytree.git
-cd cherrytree
+git clone https://github.com/Hdog19/cherrytree-workspace-enhanced.git
+cd cherrytree-workspace-enhanced
 git submodule update --init
 ./build.sh
 ./build/cherrytree
@@ -151,8 +151,8 @@ sudo zypper install cmake ninja gcc-c++ gtkmm3-devel gtksourceview4-devel gspell
 
 Get cherrytree source, compile and run:
 ```sh
-git clone https://github.com/giuspen/cherrytree.git
-cd cherrytree
+git clone https://github.com/Hdog19/cherrytree-workspace-enhanced.git
+cd cherrytree-workspace-enhanced
 git submodule update --init
 ./build.sh
 ./build/cherrytree
@@ -181,8 +181,8 @@ sudo tlmgr install dvipng
 
 Get cherrytree source, compile and run:
 ```sh
-git clone https://github.com/giuspen/cherrytree.git
-cd cherrytree
+git clone https://github.com/Hdog19/cherrytree-workspace-enhanced.git
+cd cherrytree-workspace-enhanced
 git submodule update --init
 export PKG_CONFIG_PATH="/usr/local/opt/icu4c/lib/pkgconfig"
 ./build.sh
@@ -235,8 +235,8 @@ bind '"\e[B":history-search-forward'
 
 Get cherrytree source, compile and run:
 ```sh
-git clone https://github.com/giuspen/cherrytree.git
-cd cherrytree
+git clone https://github.com/Hdog19/cherrytree-workspace-enhanced.git
+cd cherrytree-workspace-enhanced
 git submodule update --init
 ./build.sh
 ./build/cherrytree.exe
