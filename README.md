@@ -56,7 +56,9 @@ The project home page is [giuspen.net/cherrytree](https://www.giuspen.net/cherry
 
 Written by Giuseppe Penone (aka giuspen) and Evgenii Gurianov (aka txe).
 
-![Cherrytree main window with text](docs/cherrytree-main_window_text.png)
+![CherryTree 工作空间增强版主界面](docs/workspace-enhanced-main.png)
+
+上图展示增强版的三栏布局：左侧笔记资源树、中间笔记编辑器、右侧工作空间浏览器。
 
 ## Features
 - Rich text (foreground color, background color, bold, italic, underline, strikethrough, small, h1, h2, h3, h4, h5, h6, subscript, superscript, monospace)
